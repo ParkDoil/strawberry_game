@@ -1,0 +1,49 @@
+keys,ko,en,ja
+TITLE_LABEL,딸기 게임,Strawberry Game,いちごゲーム
+SUBTITLE_LABEL,합이 10이 되도록 드래그하세요,Drag to make a sum of 10,合計10になるようにドラッグ
+START_BUTTON,게임 시작,Start Game,ゲームスタート
+SCORE_LABEL,점수,Score,スコア
+GAMEOVER_TITLE,게임 오버,Game Over,ゲームオーバー
+FINAL_SCORE,최종 점수,Final Score,最終スコア
+BEST_SCORE,최고 기록,Best Score,ベストスコア
+STAT_REMOVED,제거한 딸기,Strawberries,いちご除去数
+STAT_GROUPS,성공한 선택,Selections,成功回数
+STAT_BEST_ONE,최대 한번 제거,Best Single,最大1回除去
+RESTART_BUTTON,다시 시작,Restart,もう一度
+TITLE_BUTTON,타이틀로,Back to Title,タイトルへ
+SETTINGS_TITLE,설정,Settings,設定
+SOUND_BUTTON_ON,사운드 ON,Sound ON,サウンド ON
+SOUND_BUTTON_OFF,사운드 OFF,Sound OFF,サウンド OFF
+LANGUAGE_BUTTON,언어,Language,言語
+LANGUAGE_SELECT,언어 선택,Select Language,言語選択
+LANG_KO,한국어,한국어,한국어
+LANG_EN,English,English,English
+LANG_JA,日本語,日本語,日本語
+BACK_BUTTON,← 뒤로,← Back,← 戻る
+QUIT_BUTTON,타이틀로,Quit to Title,タイトルへ戻る
+LEADERBOARD_BUTTON,리더보드,Leaderboard,リーダーボード
+ACHIEVEMENTS_BUTTON,업적,Achievements,実績
+PRIVACY_BUTTON,개인정보 처리방침,Privacy Policy,プライバシーポリシー
+TERMS_BUTTON,이용약관,Terms of Service,利用規約
+PRIVACY_OPTIONS_BUTTON,광고 개인정보 설정,Ad Privacy Options,広告のプライバシー設定
+DAILY_BUTTON,오늘의 퍼즐,Daily Puzzle,今日のパズル
+DAILY_PRACTICE_BUTTON,오늘의 퍼즐 (연습),Daily Puzzle (Practice),今日のパズル（練習）
+DAILY_SCORE,오늘의 퍼즐 기록,Today's Puzzle Score,今日のパズル記録
+PRACTICE_LABEL,연습,Practice,練習
+PRACTICE_NOTE,연습 모드 · 기록에 반영되지 않음,Practice mode · not recorded,練習モード・記録されません
+REPLAY_BUTTON,같은 판 연습,Practice This Board,同じ盤面で練習
+DIFF_BEST,별 %d 보드 최고,Best on %d-star boards,★%d盤面ベスト
+RECENT_SCORES,최근 기록,Recent,最近の記録
+END_NO_MOVES,더 이상 10을 만들 수 없어요,No more sums of 10,もう10を作れません
+END_CLEARED,완벽 클리어!,Perfect Clear!,パーフェクトクリア！
+TIME_BONUS,남은 시간 보너스,Time Bonus,残り時間ボーナス
+TUTORIAL_HINT,빛나는 딸기를 드래그해 합 10을 만들어 보세요. 지우면 시작!,Drag over the glowing strawberries to make 10. The timer starts when you clear them!,光るいちごをドラッグして合計10に。消すとスタート！
+HINT_BUTTON,힌트 보기 (광고),Hint (Ad),ヒント（広告）
+MISSION_LABEL,이번 주 미션,Weekly Mission,今週のミッション
+MISSION_DONE,완료!,Complete!,達成！
+MISSION_GAMES,게임 %d판 플레이,Play %d games,%d回プレイ
+MISSION_REMOVED,딸기 %d개 제거,Remove %d strawberries,いちごを%d個消す
+MISSION_BIG_CLEAR,한 번에 5개 이상 %d회 제거,Clear 5+ at once %d times,一度に5個以上を%d回消す
+MISSION_HARD_GROUPS,별 4개 이상 보드에서 %d회 성공,%d clears on 4+ star boards,★4以上の盤面で%d回成功
+MISSION_SCORE_100,100점 이상 %d판,Score 100+ in %d games,100点以上を%d回
+MISSION_DAILY,오늘의 퍼즐 %d회 도전,Play %d Daily Puzzles,今日のパズルに%d回挑戦

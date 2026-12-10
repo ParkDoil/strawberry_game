@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://yo8rhihuqo1f"]
+
+[ext_resource type="Script" uid="uid://b0frvjchm6y0g" path="res://scripts/Field.gd" id="1_5iadj"]
+[ext_resource type="Script" uid="uid://bcmcqgc23shge" path="res://scripts/SelectionBox.gd" id="1_x2uev"]
+
+[node name="Field" type="Node2D" unique_id=1706377467]
+position = Vector2(35, 80)
+script = ExtResource("1_5iadj")
+
+[node name="AppleContainer" type="Node2D" parent="." unique_id=1256334079]
+
+[node name="SelectionBox" type="ColorRect" parent="." unique_id=1726417686]
+visible = false
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+color = Color(1, 0, 0, 0.2)
+script = ExtResource("1_x2uev")

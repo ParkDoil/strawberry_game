@@ -1,0 +1,467 @@
+extends CanvasLayer
+
+const SETTINGS_SCENE := preload("res://scenes/Settings.tscn")
+
+var difficulty_label:   Label
+var score_label:        Label
+var timer_bar:          ProgressBar
+var fill_style:         StyleBoxFlat
+var settings_btn:       Button
+var tutorial_label:     Label
+var hint_btn:           Button
+
+var game_over_panel:    Panel
+var end_title_label:    Label
+var final_score_label:  Label
+var best_score_label:   Label
+var diff_best_label:    Label
+var recent_label:       Label
+var daily_label:        Label
+var mission_label:      Label
+var stats_label:        Label
+
+var gm:     Node
+var field:  Node
+var ad_mgr: Node
+
+# 전면광고가 닫히길 기다리는 이유 ("" = 기다리지 않음)
+var _ad_wait: String = ""          # "result" | "title"
+var _hint_used: bool = false
+
+func _ready() -> void:
+	gm = get_node("../GameManager")
+	field = get_node("../Field")
+	gm.score_changed.connect(_on_score_changed)
+	gm.score_popup.connect(_on_score_popup)
+	gm.time_updated.connect(_on_time_updated)
+	gm.game_over.connect(_on_game_over)
+	gm.difficulty_changed.connect(_on_difficulty_changed)
+	gm.started.connect(_on_game_started)
+
+	_build_difficulty_label()
+	_build_score_label()
+	_build_settings_button()
+	_build_timer_bar()
+	_build_tutorial_label()
+	_build_hint_button()
+	_build_game_over_panel()
+
+	# GameManager._ready에서 이미 difficulty_changed가 발생했을 수 있으므로 현재 값으로 초기화
+	if gm.current_difficulty > 0:
+		_on_difficulty_changed(gm.current_difficulty)
+
+	# AdManager AutoLoad 연결
+	ad_mgr = get_node_or_null("/root/AdManager")
+	if ad_mgr:
+		ad_mgr.interstitial_dismissed.connect(_on_interstitial_dismissed)
+		ad_mgr.rewarded_availability_changed.connect(_on_rewarded_availability_changed)
+		ad_mgr.rewarded_earned.connect(_on_rewarded_earned)
+		ad_mgr.rewarded_closed.connect(_on_rewarded_closed)
+
+	gm.start_game()
+	tutorial_label.visible = gm.tutorial_active
+	_refresh_hint_button()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_SIZE_CHANGED:
+		_reposition_difficulty_label()
+		_reposition_score_label()
+		_reposition_timer_bar()
+		_reposition_game_over_panel()
+		_reposition_settings_button()
+		_reposition_tutorial_label()
+
+# ──────────────────────────────────────────────
+#  빌드 함수
+# ──────────────────────────────────────────────
+func _build_difficulty_label() -> void:
+	difficulty_label = Label.new()
+	difficulty_label.text = "☆☆☆☆☆"
+	# 좌상단 정렬 — 게임판 가림을 최소화
+	difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	difficulty_label.add_theme_font_size_override("font_size", 20)
+	difficulty_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	difficulty_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.6))
+	difficulty_label.add_theme_constant_override("outline_size", 3)
+	add_child(difficulty_label)
+	_reposition_difficulty_label()
+
+func _reposition_difficulty_label() -> void:
+	if difficulty_label == null:
+		return
+	# 좌상단 고정 — 중앙 점수 라벨과 겹치지 않도록 폭을 별 5개가 들어갈 만큼만 사용
+	difficulty_label.size = Vector2(140, 28)
+	difficulty_label.position = Vector2(10, 12)
+
+func _build_score_label() -> void:
+	score_label = Label.new()
+	score_label.text = _score_text(0)
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.add_theme_font_size_override("font_size", 24)
+	score_label.add_theme_color_override("font_color", Color.WHITE)
+	add_child(score_label)
+	_reposition_score_label()
+
+func _reposition_score_label() -> void:
+	if score_label == null:
+		return
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	score_label.size = Vector2(screen_size.x, 40)
+	# 상단 중앙 — 과거 난이도 라벨이 있던 자리 (게임판 가림을 줄이기 위해 한 줄로 통합)
+	score_label.position = Vector2(0, 6)
+
+## 모드 태그 + 점수: "[연습] 점수: 12"
+func _score_text(score: int) -> String:
+	var tag := ""
+	match GameSession.mode:
+		GameSession.Mode.DAILY:    tag = "[" + tr("DAILY_BUTTON") + "] "
+		GameSession.Mode.PRACTICE: tag = "[" + tr("PRACTICE_LABEL") + "] "
+	return tag + tr("SCORE_LABEL") + ": " + str(score)
+
+func _build_settings_button() -> void:
+	settings_btn = Button.new()
+	settings_btn.text = "⚙"
+	settings_btn.custom_minimum_size = Vector2(44, 44)
+	settings_btn.add_theme_font_size_override("font_size", 22)
+	settings_btn.pressed.connect(_on_settings_pressed)
+	add_child(settings_btn)
+	_reposition_settings_button()
+
+func _reposition_settings_button() -> void:
+	if settings_btn == null:
+		return
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	settings_btn.position = Vector2(screen_size.x - 54, 8)
+
+func _build_tutorial_label() -> void:
+	tutorial_label = Label.new()
+	tutorial_label.text = tr("TUTORIAL_HINT")
+	tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_label.add_theme_font_size_override("font_size", 18)
+	tutorial_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.5))
+	tutorial_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	tutorial_label.add_theme_constant_override("outline_size", 5)
+	tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_label.visible = false
+	add_child(tutorial_label)
+	_reposition_tutorial_label()
+
+func _reposition_tutorial_label() -> void:
+	if tutorial_label == null:
+		return
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	tutorial_label.size = Vector2(screen_size.x - 240, 30)
+	tutorial_label.position = Vector2(120, 40)
+
+## 연습 모드 전용: 보상형 광고를 보고 남은 조합 하나를 강조 (판당 1회)
+func _build_hint_button() -> void:
+	hint_btn = Button.new()
+	hint_btn.text = tr("HINT_BUTTON")
+	hint_btn.custom_minimum_size = Vector2(0, 36)
+	hint_btn.add_theme_font_size_override("font_size", 15)
+	hint_btn.position = Vector2(10, 44)
+	hint_btn.pressed.connect(_on_hint_pressed)
+	hint_btn.visible = false
+	add_child(hint_btn)
+
+func _refresh_hint_button() -> void:
+	if hint_btn == null:
+		return
+	hint_btn.visible = (
+		GameSession.mode == GameSession.Mode.PRACTICE
+		and not _hint_used
+		and gm.accepts_input()
+		and ad_mgr != null and ad_mgr.is_rewarded_available()
+	)
+
+func _build_timer_bar() -> void:
+	timer_bar = ProgressBar.new()
+	timer_bar.min_value = 0.0
+	timer_bar.max_value = 1.0
+	timer_bar.value = 1.0
+	timer_bar.show_percentage = false
+	timer_bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
+
+	var bg_style := StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.15, 0.15, 0.15, 1.0)
+	bg_style.set_border_width_all(2)
+	bg_style.border_color = Color.BLACK
+	bg_style.set_corner_radius_all(4)
+	timer_bar.add_theme_stylebox_override("background", bg_style)
+
+	fill_style = StyleBoxFlat.new()
+	fill_style.bg_color = Color(0.0, 0.85, 0.2, 1.0)
+	fill_style.set_border_width_all(2)
+	fill_style.border_color = Color.BLACK
+	fill_style.set_corner_radius_all(4)
+	timer_bar.add_theme_stylebox_override("fill", fill_style)
+
+	add_child(timer_bar)
+	_reposition_timer_bar()
+
+func _reposition_timer_bar() -> void:
+	if timer_bar == null:
+		return
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	var bar_width  := 16.0
+	var bar_height := screen_size.y * 0.8
+	timer_bar.custom_minimum_size = Vector2(bar_width, bar_height)
+	timer_bar.size = Vector2(bar_width, bar_height)
+	timer_bar.position = Vector2(
+		screen_size.x - bar_width - 8.0,
+		(screen_size.y - bar_height) / 2.0
+	)
+
+func _make_label(font_size: int, color: Color) -> Label:
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", color)
+	return lbl
+
+func _make_button(text: String, handler: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(0, 44)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.pressed.connect(handler)
+	return btn
+
+func _build_game_over_panel() -> void:
+	game_over_panel = Panel.new()
+
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.08, 0.08, 0.08, 0.93)
+	panel_style.set_border_width_all(2)
+	panel_style.border_color = Color(0.55, 0.55, 0.55)
+	panel_style.set_corner_radius_all(10)
+	game_over_panel.add_theme_stylebox_override("panel", panel_style)
+
+	# 화면이 낮을 때도 버튼까지 닿도록 스크롤
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.offset_left   =  20
+	scroll.offset_right  = -20
+	scroll.offset_top    =  16
+	scroll.offset_bottom = -16
+	game_over_panel.add_child(scroll)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(vbox)
+
+	end_title_label   = _make_label(28, Color.WHITE)
+	final_score_label = _make_label(22, Color(1.0, 0.9, 0.2))
+	best_score_label  = _make_label(17, Color(0.7, 0.9, 1.0))
+	diff_best_label   = _make_label(15, Color(1.0, 0.85, 0.25))
+	recent_label      = _make_label(15, Color(0.75, 0.75, 0.75))
+	daily_label       = _make_label(15, Color(0.6, 1.0, 0.7))
+	mission_label     = _make_label(15, Color(1.0, 0.75, 0.9))
+	stats_label       = _make_label(14, Color(0.75, 0.75, 0.75))
+	for lbl in [end_title_label, final_score_label, best_score_label, diff_best_label,
+			recent_label, daily_label, mission_label]:
+		vbox.add_child(lbl)
+	vbox.add_child(HSeparator.new())
+	vbox.add_child(stats_label)
+
+	vbox.add_child(_make_button(tr("RESTART_BUTTON"), _on_restart_pressed))
+	vbox.add_child(_make_button(tr("REPLAY_BUTTON"), _on_replay_pressed))
+	vbox.add_child(_make_button(tr("TITLE_BUTTON"), _on_title_pressed))
+
+	add_child(game_over_panel)
+	game_over_panel.visible = false
+	_reposition_game_over_panel()
+
+func _reposition_game_over_panel() -> void:
+	if game_over_panel == null:
+		return
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	var panel_size := Vector2(400.0, minf(560.0, screen_size.y - 20.0))
+	game_over_panel.size = panel_size
+	game_over_panel.position = (screen_size - panel_size) / 2.0
+
+# ──────────────────────────────────────────────
+#  색상 갱신
+# ──────────────────────────────────────────────
+func _update_bar_color(ratio: float) -> void:
+	if fill_style == null:
+		return
+	if ratio > 0.5:
+		fill_style.bg_color = Color(0.0, 0.85, 0.2, 1.0)    # 초록
+	elif ratio > 0.25:
+		fill_style.bg_color = Color(0.95, 0.8, 0.0, 1.0)    # 노랑
+	else:
+		fill_style.bg_color = Color(0.9, 0.1, 0.1, 1.0)     # 빨강
+
+# ──────────────────────────────────────────────
+#  시그널 핸들러 – GameManager
+# ──────────────────────────────────────────────
+func _on_score_changed(score: int) -> void:
+	if score_label:
+		score_label.text = _score_text(score)
+
+func _on_difficulty_changed(level: int) -> void:
+	if difficulty_label == null:
+		return
+	var lv: int = clamp(level, 1, 5)
+	var s: String = ""
+	for i in range(5):
+		s += "★" if i < lv else "☆"
+	difficulty_label.text = s
+
+func _on_game_started() -> void:
+	tutorial_label.visible = false
+
+func _on_score_popup(amount: int, world_pos: Vector2) -> void:
+	# 라벨 생성
+	var lbl := Label.new()
+	lbl.text = "+" + str(amount)
+	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.2, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.position = world_pos - Vector2(24, 20)
+	lbl.z_index   = 50
+	add_child(lbl)
+
+	# 팝업 애니메이션: 위로 올라가며 페이드 아웃
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(lbl, "position:y", lbl.position.y - 70, 0.75)\
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	tween.tween_property(lbl, "modulate:a", 0.0, 0.75)\
+		.set_delay(0.2)
+	tween.finished.connect(lbl.queue_free)
+
+func _on_time_updated(remaining: float) -> void:
+	var ratio: float = remaining / gm.GAME_TIME
+	if timer_bar:
+		timer_bar.value = ratio
+	_update_bar_color(ratio)
+
+func _on_game_over() -> void:
+	var r: Dictionary = gm.result
+	var ranked: bool = r.get("ranked", false)
+	tutorial_label.visible = false
+	hint_btn.visible = false
+
+	match gm.end_reason:
+		gm.EndReason.NO_MOVES: end_title_label.text = tr("END_NO_MOVES")
+		gm.EndReason.CLEARED:  end_title_label.text = tr("END_CLEARED")
+		_:                     end_title_label.text = tr("GAMEOVER_TITLE")
+
+	var score_text := tr("FINAL_SCORE") + ": " + str(gm.score)
+	if gm.time_bonus > 0:
+		score_text += "  (" + tr("TIME_BONUS") + " +" + str(gm.time_bonus) + ")"
+	final_score_label.text = score_text
+
+	if ranked:
+		best_score_label.text = tr("BEST_SCORE") + ": " + str(GameSession.best_score) + ("  NEW!" if r.new_best else "")
+	else:
+		best_score_label.text = tr("PRACTICE_NOTE")
+
+	var lv: int = gm.current_difficulty
+	diff_best_label.visible = ranked and lv >= 1 and lv <= 5
+	if diff_best_label.visible:
+		diff_best_label.text = (tr("DIFF_BEST") % lv) + ": " + str(GameSession.best_by_diff[lv]) \
+			+ ("  NEW!" if r.new_diff_best else "")
+
+	recent_label.visible = not GameSession.recent.is_empty()
+	recent_label.text = tr("RECENT_SCORES") + ": " + " · ".join(PackedStringArray(GameSession.recent.map(func(s): return str(s))))
+
+	daily_label.visible = GameSession.mode == GameSession.Mode.DAILY
+	daily_label.text = tr("DAILY_SCORE") + ": " + str(gm.score)
+
+	mission_label.text = GameSession.mission_text()
+	if r.get("mission_done", false):
+		mission_label.text = "★ " + mission_label.text
+
+	stats_label.text = "%s %d · %s %d · %s %d" % [
+		tr("STAT_REMOVED"), gm.strawberries_removed,
+		tr("STAT_GROUPS"), gm.groups_cleared,
+		tr("STAT_BEST_ONE"), gm.best_single_clear,
+	]
+
+	_reposition_game_over_panel()
+
+	# 전면광고가 준비되어 있으면 먼저 표시 → 닫힌 후 게임오버 패널 표시
+	if ad_mgr and ad_mgr.show_interstitial():
+		_ad_wait = "result"
+	else:
+		game_over_panel.visible = true
+
+# ──────────────────────────────────────────────
+#  시그널 핸들러 – AdManager
+# ──────────────────────────────────────────────
+func _on_interstitial_dismissed() -> void:
+	var reason := _ad_wait
+	_ad_wait = ""
+	match reason:
+		"title":  get_tree().change_scene_to_file("res://scenes/Title.tscn")
+		"result": game_over_panel.visible = true
+
+func _on_rewarded_availability_changed(_available: bool) -> void:
+	_refresh_hint_button()
+
+func _on_hint_pressed() -> void:
+	if _hint_used or ad_mgr == null:
+		return
+	gm.pause_game()
+	hint_btn.visible = false
+	if not ad_mgr.show_rewarded():
+		gm.resume_game()
+		_refresh_hint_button()
+
+## 보상을 실제로 받았을 때만 판당 1회 사용 처리 — 표시 실패/중도 닫기는 재시도 가능
+func _on_rewarded_earned() -> void:
+	_hint_used = true
+	_refresh_hint_button()   # 보상 콜백이 닫힘보다 늦게 와도 버튼 숨김
+	if gm.state != gm.State.OVER:
+		field.show_hint(field.find_valid_move())
+
+func _on_rewarded_closed() -> void:
+	gm.resume_game()
+	_refresh_hint_button()
+
+# ──────────────────────────────────────────────
+#  버튼 핸들러
+# ──────────────────────────────────────────────
+func _on_restart_pressed() -> void:
+	GameSession.start(GameSession.Mode.NORMAL)
+
+func _on_replay_pressed() -> void:
+	GameSession.replay()
+
+func _on_restart_from_settings() -> void:
+	# 설정창에서 다시 시작 → 광고 없이 즉시 재시작
+	GameSession.restart()
+
+func _on_title_pressed() -> void:
+	# 게임오버 패널에서 타이틀 이동 → 전면광고 없이 바로 이동
+	get_tree().change_scene_to_file("res://scenes/Title.tscn")
+
+func _on_settings_pressed() -> void:
+	gm.pause_game()
+	var settings := SETTINGS_SCENE.instantiate()
+	get_tree().root.add_child(settings)
+	settings.connect("settings_closed", _on_settings_closed)
+	settings.connect("quit_to_title", _on_quit_to_title)
+	settings.connect("restart_game", _on_restart_from_settings)
+
+func _on_settings_closed() -> void:
+	# 종료된 판은 PAUSED 가 아니므로 다시 시작되지 않음
+	gm.resume_game()
+	_refresh_hint_button()
+	if score_label:
+		score_label.text = _score_text(gm.score)
+
+func _on_quit_to_title() -> void:
+	# 게임 도중 타이틀로 나가기 → 전면광고 표시 후 이동
+	gm.pause_game()
+	if ad_mgr and ad_mgr.show_interstitial():
+		_ad_wait = "title"
+	else:
+		get_tree().change_scene_to_file("res://scenes/Title.tscn")

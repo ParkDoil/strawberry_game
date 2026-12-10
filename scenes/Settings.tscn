@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://c4vlfhgh0yx8m"]
+
+[ext_resource type="Script" uid="uid://c8yty5gc7rnp2" path="res://scripts/Settings.gd" id="1_t1vjc"]
+
+[node name="Setting" type="CanvasLayer" unique_id=408687093]
+script = ExtResource("1_t1vjc")
+
+[node name="Panel" type="Panel" parent="." unique_id=18382863]
+custom_minimum_size = Vector2(320, 280)
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Panel" unique_id=1580266634]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="TopBar" type="HBoxContainer" parent="Panel/VBoxContainer" unique_id=701095095]
+layout_mode = 2
+
+[node name="SettingTitle" type="Label" parent="Panel/VBoxContainer/TopBar" unique_id=247077574]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseButton" type="Button" parent="Panel/VBoxContainer/TopBar" unique_id=1464185247]
+layout_mode = 2
+text = "X"
+
+[node name="Separator" type="HSeparator" parent="Panel/VBoxContainer" unique_id=1455012656]
+layout_mode = 2
+
+[node name="SoundButton" type="Button" parent="Panel/VBoxContainer" unique_id=1607495414]
+layout_mode = 2
+
+[node name="LanguageButton" type="Button" parent="Panel/VBoxContainer" unique_id=1808271207]
+layout_mode = 2
+
+[node name="LanguagePanel" type="Panel" parent="Panel" unique_id=1264191485]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Panel/LanguagePanel" unique_id=747381735]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="TopBar" type="HBoxContainer" parent="Panel/LanguagePanel/VBoxContainer" unique_id=1935888252]
+layout_mode = 2
+
+[node name="LangTitle" type="Label" parent="Panel/LanguagePanel/VBoxContainer/TopBar" unique_id=1064469486]
+layout_mode = 2
+
+[node name="BackButton" type="Button" parent="Panel/LanguagePanel/VBoxContainer/TopBar" unique_id=647267774]
+layout_mode = 2
+
+[node name="Separator" type="HSeparator" parent="Panel/LanguagePanel/VBoxContainer" unique_id=1523134781]
+layout_mode = 2
+
+[node name="KoButton" type="Button" parent="Panel/LanguagePanel/VBoxContainer" unique_id=1960141215]
+layout_mode = 2
+
+[node name="EnButton" type="Button" parent="Panel/LanguagePanel/VBoxContainer" unique_id=1354954354]
+layout_mode = 2
+
+[node name="JaButton" type="Button" parent="Panel/LanguagePanel/VBoxContainer" unique_id=741526903]
+layout_mode = 2
