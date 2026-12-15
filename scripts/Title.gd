@@ -112,6 +112,7 @@ func _build_ui() -> void:
 	# 게임 시작 버튼
 	start_btn = Button.new()
 	start_btn.custom_minimum_size = Vector2(0, 56)
+	start_btn.theme_type_variation = &"PrimaryButton"   # 기본 행동 — 크림 채움
 	start_btn.add_theme_font_size_override("font_size", 22)
 	start_btn.pressed.connect(_on_start_pressed)
 	UiIcons.apply(start_btn, "berry", 30)
@@ -135,16 +136,18 @@ func _build_ui() -> void:
 
 	# 규칙 보기 (빈칸 활용 미니 레슨)
 	rules_btn = Button.new()
-	rules_btn.custom_minimum_size = Vector2(0, 48)
-	rules_btn.add_theme_font_size_override("font_size", 20)
+	rules_btn.custom_minimum_size = Vector2(0, 44)
+	rules_btn.theme_type_variation = &"LowButton"
+	rules_btn.add_theme_font_size_override("font_size", 18)
 	rules_btn.pressed.connect(_on_rules_pressed)
 	UiIcons.apply(rules_btn, "rules", 30)
 	vbox.add_child(rules_btn)
 
 	# 설정 버튼
 	settings_btn = Button.new()
-	settings_btn.custom_minimum_size = Vector2(0, 48)
-	settings_btn.add_theme_font_size_override("font_size", 20)
+	settings_btn.custom_minimum_size = Vector2(0, 44)
+	settings_btn.theme_type_variation = &"LowButton"
+	settings_btn.add_theme_font_size_override("font_size", 18)
 	settings_btn.pressed.connect(_on_settings_pressed)
 	UiIcons.apply(settings_btn, "settings", 30)
 	vbox.add_child(settings_btn)
@@ -204,6 +207,13 @@ func _on_daily_pressed() -> void:
 	# 타이틀을 띄운 채 자정을 넘긴 경우: 버튼 문구(연습)와 실제 동작(새 날 기록 판)이 어긋나지 않게 먼저 갱신
 	if _daily_shown_played != GameSession.is_daily_played():
 		_refresh_ui()
+		return
+	# 처음 하는 사용자의 기록판 입장: 레슨을 먼저 띄우고 "기록판 시작"으로 바로 넘어갈 수 있게.
+	# 레슨만 보고 닫으면 기회는 남음 (실제 기록판 시작 시 GameSession.start 에서 소모)
+	if not GameSession.tutorial_done and not GameSession.is_daily_played():
+		var lesson := LESSON_SCENE.instantiate()
+		lesson.on_start = GameSession.start_daily
+		get_tree().root.add_child(lesson)
 		return
 	GameSession.start_daily()
 

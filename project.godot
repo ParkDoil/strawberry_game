@@ -36,6 +36,10 @@ window/stretch/aspect="expand"
 
 enabled=PackedStringArray("res://addons/AdmobPlugin/plugin.cfg", "res://addons/GodotPlayGameServices/plugin.cfg")
 
+[gui]
+
+theme/custom="res://assets/ui_theme.tres"
+
 [internationalization]
 
 locale/translations=PackedStringArray("res://assets/translations/translations.en.translation", "res://assets/translations/translations.ja.translation", "res://assets/translations/translations.ko.translation")

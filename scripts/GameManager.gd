@@ -53,7 +53,8 @@ func start_game() -> void:
 	groups_cleared       = 0
 	best_single_clear    = 0
 	big_clears           = 0
-	tutorial_active      = not GameSession.tutorial_done
+	# 첫 플레이 안내(타이머 정지 + 정답 강조)는 일반 모드만. 일일 기록판은 누구나 120초·강조 없음
+	tutorial_active      = not GameSession.tutorial_done and GameSession.mode == GameSession.Mode.NORMAL
 	state                = State.READY if tutorial_active else State.PLAYING
 	score_changed.emit(score)
 	time_updated.emit(time_left)
@@ -135,10 +136,11 @@ func _on_apples_removed(count: int, world_pos: Vector2) -> void:
 	if sfx_match:
 		sfx_match.play()
 
+	GameSession.complete_tutorial()   # 어느 모드든 첫 제거 = 규칙을 익힘 (이미 완료면 무시)
+
 	# 튜토리얼: 첫 제거 순간 타이머 시작
 	if state == State.READY:
 		tutorial_active = false
-		GameSession.complete_tutorial()
 		state = State.PLAYING
 		started.emit()
 

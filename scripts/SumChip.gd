@@ -81,6 +81,24 @@ static func place(chip_size: Vector2, pointer: Vector2, safe: Rect2) -> Vector2:
 	pos.y = clampf(pos.y, safe.position.y, maxf(safe.position.y, safe.end.y - chip_size.y))
 	return pos
 
+## 제거 확정 후 득점 팝업 ("+2"). 위로 떠오르며 사라짐. 본 게임(UI)과 레슨이 함께 씀.
+static func popup(parent: Node, text: String, screen_pos: Vector2) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.2, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.position = screen_pos - Vector2(24, 20)
+	lbl.z_index = 50
+	parent.add_child(lbl)
+	var tween := lbl.create_tween().set_parallel(true)
+	tween.tween_property(lbl, "position:y", lbl.position.y - 70, 0.75)\
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	tween.tween_property(lbl, "modulate:a", 0.0, 0.75).set_delay(0.2)
+	tween.finished.connect(lbl.queue_free)
+
 ## 뷰포트에서 하단 배너를 뺀 영역
 static func safe_rect_for(viewport: Viewport) -> Rect2:
 	var r := viewport.get_visible_rect()

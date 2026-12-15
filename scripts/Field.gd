@@ -330,22 +330,32 @@ func remove_apples(apples: Array) -> int:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  6. 입력 처리
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 누름은 GUI 가 처리하지 않은 것만 받는다 → HUD 버튼에서 시작한 누름은 버튼 소유 (보드로 끌어도 선택 안 함).
+## 보드·여백 위에는 입력을 막는 Control 이 없어(IGNORE/PASS) 그대로 들어온다.
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_gate.call():
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_on_drag_start(get_local_mouse_position())
+
+## 시작된 드래그의 이동·놓기는 GUI 위를 지나가도 끝까지 받는다.
 func _input(event: InputEvent) -> void:
 	# 일시정지·게임 종료·레슨 완료 등 입력 차단 시
 	if not input_gate.call():
 		if is_dragging:
 			_cancel_drag()
 		return
+	if not is_dragging:
+		return
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_on_drag_start(get_local_mouse_position())
-			elif is_dragging:
-				_on_drag_end(get_local_mouse_position())
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			_on_drag_end(get_local_mouse_position())
 
-	elif event is InputEventMouseMotion and is_dragging:
+	elif event is InputEventMouseMotion:
 		_on_drag_update(get_local_mouse_position())
 
 func _drag_rect(pos: Vector2) -> Rect2:

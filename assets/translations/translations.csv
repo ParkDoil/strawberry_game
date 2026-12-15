@@ -35,7 +35,6 @@ DIFF_BEST,별 %d 보드 최고,Best on %d-star boards,★%d盤面ベスト
 RECENT_SCORES,최근 기록,Recent,最近の記録
 END_NO_MOVES,더 이상 10을 만들 수 없어요,No more sums of 10,もう10を作れません
 END_CLEARED,완벽 클리어!,Perfect Clear!,パーフェクトクリア！
-TIME_BONUS,남은 시간 보너스,Time Bonus,残り時間ボーナス
 TUTORIAL_HINT,빛나는 딸기를 드래그해 합 10을 만들어 보세요. 지우면 시작!,Drag over the glowing strawberries to make 10. The timer starts when you clear them!,光るいちごをドラッグして合計10に。消すとスタート！
 HINT_BUTTON,힌트 보기 (광고),Hint (Ad),ヒント（広告）
 MISSION_LABEL,이번 주 미션,Weekly Mission,今週のミッション
@@ -57,6 +56,11 @@ LESSON_STEP1,가운데 4와 6을 감싸세요.,Drag around the 4 and 6 in the mi
 LESSON_STEP2,이번엔 양끝의 3과 7을 함께 감싸세요.,Now drag around the 3 and 7 at both ends.,今度は両端の3と7を一緒に囲んでください。
 LESSON_DONE,빈칸은 합계에 들어가지 않아요.,Empty spaces don't count toward the sum.,空いたマスは合計に入りません。
 LESSON_CLOSE,돌아가기,Back,戻る
-COMPARE_SCORE,이번 연습 %d점,This practice: %d,今回の練習 %d点
 COMPARE_DIFF,직전 같은 판보다 %s점,%s vs. last try on this board,前回の同じ盤面より %s点
 COMPARE_SAME,직전 같은 판과 같은 점수,Same as last try on this board,前回の同じ盤面と同点
+NEW_GAME_BUTTON,새 게임,New Game,新しいゲーム
+REPLAY_AGAIN_BUTTON,같은 판 다시 연습,Practice Again,同じ盤面でもう一度
+SCORE_BREAKDOWN,딸기 %d점 + 시간 보너스 %d점,Strawberries %d + Time bonus %d,いちご %d点 + 時間ボーナス %d点
+LESSON_RULE,합이 10이면 딸기가 사라져요. 딸기 한 개당 1점을 얻어요.,Make 10 to clear strawberries. 1 point each.,合計10でいちごが消えます。いちご1個につき1点です。
+LESSON_POINTS,+%d점,+%d pts,+%d点
+DAILY_START_BUTTON,기록판 시작,Start Daily,本番スタート

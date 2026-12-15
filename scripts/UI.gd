@@ -5,9 +5,13 @@ const SumChip := preload("res://scripts/SumChip.gd")
 const BASKET_TEX := preload("res://assets/harvest_basket.png")
 const UiIcons := preload("res://scripts/UiIcons.gd")
 const STAR_OFF_ALPHA := 0.25
+const RESULT_W     := 400.0
+const RESULT_PAD_Y := 16.0
+const RESULT_SEP   := 10.0
 
 var difficulty_stars:   HBoxContainer
 var timer_icon:         TextureRect
+var timer_text:         Label
 var score_label:        Label
 var timer_bar:          ProgressBar
 var fill_style:         StyleBoxFlat
@@ -26,9 +30,13 @@ var mission_label:      Label
 var stats_label:        Label
 
 var compare_label:      Label
+var breakdown_label:    Label
 var result_basket:      TextureRect
 var best_trophy:        TextureRect
-var result_vbox:        VBoxContainer
+var result_blocker:     ColorRect
+var result_header:      VBoxContainer
+var result_middle:      VBoxContainer
+var result_footer:      VBoxContainer
 var sum_chip:           SumChip
 
 var gm:     Node
@@ -39,6 +47,7 @@ var ad_mgr: Node
 # 전면광고가 닫히길 기다리는 이유 ("" = 기다리지 않음)
 var _ad_wait: String = ""          # "result" | "title"
 var _hint_used: bool = false
+var _leaving:   bool = false   # 결과 버튼 중복 입력 방지 (씬 전환 예약 후)
 
 func _ready() -> void:
 	gm = get_node("../GameManager")
@@ -221,8 +230,21 @@ func _build_timer_bar() -> void:
 	fill_style.border_color = Color.BLACK
 	fill_style.set_corner_radius_all(4)
 	timer_bar.add_theme_stylebox_override("fill", fill_style)
+	timer_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 보드 여백에서 시작한 드래그를 가로채지 않음
 
 	add_child(timer_bar)
+
+	# 남은 시간 m:ss — 막대와 같은 time_updated 로 갱신되어 정지 시 함께 멈춤
+	timer_text = Label.new()
+	timer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	timer_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	timer_text.add_theme_font_size_override("font_size", 18)
+	timer_text.add_theme_color_override("font_color", Color.WHITE)
+	timer_text.add_theme_color_override("font_outline_color", Color.BLACK)
+	timer_text.add_theme_constant_override("outline_size", 4)
+	timer_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_text.size = Vector2(48, 24)
+	add_child(timer_text)
 
 	timer_icon = TextureRect.new()
 	timer_icon.texture = UiIcons.tex("timer")
@@ -245,6 +267,7 @@ func _reposition_timer_bar() -> void:
 	timer_bar.size = Vector2(bar_width, bar_height)
 	timer_bar.position = Vector2(screen_size.x - bar_width - 8.0, top)
 	timer_icon.position = Vector2(timer_bar.position.x - 4.0, top - 28.0)
+	timer_text.position = Vector2(timer_icon.position.x - 52.0, top - 28.0)   # 아이콘 왼쪽, 같은 줄
 
 func _make_label(font_size: int, color: Color) -> Label:
 	var lbl := Label.new()
@@ -254,8 +277,10 @@ func _make_label(font_size: int, color: Color) -> Label:
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
 
-func _make_button(text: String, handler: Callable, icon_name: String = "") -> Button:
+## variation: 공통 Theme(assets/ui_theme.tres)의 PrimaryButton / LowButton. 아이콘 스타일 복제 전에 지정.
+func _make_button(text: String, handler: Callable, icon_name: String = "", variation: StringName = &"") -> Button:
 	var btn := Button.new()
+	btn.theme_type_variation = variation
 	btn.text = text
 	btn.custom_minimum_size = Vector2(0, 44)
 	btn.add_theme_font_size_override("font_size", 18)
@@ -265,6 +290,13 @@ func _make_button(text: String, handler: Callable, icon_name: String = "") -> Bu
 	return btn
 
 func _build_game_over_panel() -> void:
+	# 결과창 뒤 전체 화면 차단층 — 결과·광고 대기 중 HUD/보드 터치를 막음
+	result_blocker = ColorRect.new()
+	result_blocker.color = Color(0, 0, 0, 0.45)
+	result_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	result_blocker.visible = false
+	add_child(result_blocker)
+
 	game_over_panel = Panel.new()
 
 	var panel_style := StyleBoxFlat.new()
@@ -274,24 +306,36 @@ func _build_game_over_panel() -> void:
 	panel_style.set_corner_radius_all(10)
 	game_over_panel.add_theme_stylebox_override("panel", panel_style)
 
-	# 화면이 낮을 때도 버튼까지 닿도록 스크롤
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.offset_left   =  20
-	scroll.offset_right  = -20
-	scroll.offset_top    =  16
-	scroll.offset_bottom = -16
-	game_over_panel.add_child(scroll)
+	# 상단(종료 사유·최종 점수) / 가운데 스크롤(기록·미션·통계) / 하단(다음 행동) 고정
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.offset_left   =  20
+	root.offset_right  = -20
+	root.offset_top    =  RESULT_PAD_Y
+	root.offset_bottom = -RESULT_PAD_Y
+	root.add_theme_constant_override("separation", RESULT_SEP)
+	game_over_panel.add_child(root)
 
-	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
-	scroll.add_child(vbox)
-	result_vbox = vbox
+	result_header = VBoxContainer.new()
+	result_header.add_theme_constant_override("separation", 4)
+	root.add_child(result_header)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(scroll)
+	result_middle = VBoxContainer.new()
+	result_middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_middle.add_theme_constant_override("separation", 6)
+	scroll.add_child(result_middle)
+
+	result_footer = VBoxContainer.new()
+	result_footer.add_theme_constant_override("separation", 8)
+	root.add_child(result_footer)
 
 	end_title_label   = _make_label(28, Color.WHITE)
-	final_score_label = _make_label(22, Color(1.0, 0.9, 0.2))
+	final_score_label = _make_label(24, Color(1.0, 0.9, 0.2))
+	breakdown_label   = _make_label(15, Color(0.85, 0.85, 0.85))
 	compare_label     = _make_label(17, Color(1.0, 0.949, 0.804))
 	best_score_label  = _make_label(17, Color(0.7, 0.9, 1.0))
 	diff_best_label   = _make_label(15, Color(1.0, 0.85, 0.25))
@@ -299,7 +343,7 @@ func _build_game_over_panel() -> void:
 	daily_label       = _make_label(15, Color(0.6, 1.0, 0.7))
 	mission_label     = _make_label(15, Color(1.0, 0.75, 0.9))
 	stats_label       = _make_label(14, Color(0.75, 0.75, 0.75))
-	# 종료 제목 + 수확 바구니 (종료 사유와 무관한 장식)
+	# 종료 제목 + 수확 바구니 (종료 사유와 무관한 장식 — 공간이 모자라면 가장 먼저 숨김)
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 10)
@@ -311,7 +355,9 @@ func _build_game_over_panel() -> void:
 	title_row.add_child(result_basket)
 	end_title_label.autowrap_mode = TextServer.AUTOWRAP_OFF   # HBox 안에서 폭이 0으로 접히지 않게
 	title_row.add_child(end_title_label)
-	vbox.add_child(title_row)
+	result_header.add_child(title_row)
+	for node in [final_score_label, breakdown_label, compare_label]:
+		result_header.add_child(node)
 
 	# 최고 기록 줄: 트로피 + 문구 (연습 모드에선 트로피 숨김)
 	var best_row := HBoxContainer.new()
@@ -326,15 +372,22 @@ func _build_game_over_panel() -> void:
 	best_score_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	best_row.add_child(best_score_label)
 
-	for node in [final_score_label, compare_label, best_row, diff_best_label,
-			recent_label, daily_label, mission_label]:
-		vbox.add_child(node)
-	vbox.add_child(HSeparator.new())
-	vbox.add_child(stats_label)
+	for node in [best_row, diff_best_label, recent_label, daily_label, mission_label]:
+		result_middle.add_child(node)
+	result_middle.add_child(HSeparator.new())
+	result_middle.add_child(stats_label)
 
-	vbox.add_child(_make_button(tr("RESTART_BUTTON"), _on_restart_pressed, "berry"))
-	vbox.add_child(_make_button(tr("REPLAY_BUTTON"), _on_replay_pressed, "replay"))
-	vbox.add_child(_make_button(tr("TITLE_BUTTON"), _on_title_pressed, "home"))
+	# 다음 행동 — 방금 끝난 모드에 따라 주/보조 순서 (기획서 2장 "결과 버튼의 의미")
+	#   일반 → 새 게임 / 같은 판 연습,  일일 → 같은 판 연습 / 새 게임,  연습 → 같은 판 다시 연습 / 새 게임
+	var new_first := GameSession.mode == GameSession.Mode.NORMAL
+	var replay_key := "REPLAY_AGAIN_BUTTON" if GameSession.mode == GameSession.Mode.PRACTICE else "REPLAY_BUTTON"
+	var new_btn := _make_button(tr("NEW_GAME_BUTTON"), _on_restart_pressed, "berry",
+		&"PrimaryButton" if new_first else &"")
+	var replay_btn := _make_button(tr(replay_key), _on_replay_pressed, "replay",
+		&"" if new_first else &"PrimaryButton")
+	for btn in ([new_btn, replay_btn] if new_first else [replay_btn, new_btn]):
+		result_footer.add_child(btn)
+	result_footer.add_child(_make_button(tr("TITLE_BUTTON"), _on_title_pressed, "home", &"LowButton"))
 
 	add_child(game_over_panel)
 	game_over_panel.visible = false
@@ -344,20 +397,28 @@ func _reposition_game_over_panel() -> void:
 	if game_over_panel == null:
 		return
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	result_blocker.position = Vector2.ZERO
+	result_blocker.size = screen_size
 	var max_h := screen_size.y - 20.0
-	# 높이는 내용(보이는 줄)에 맞춤. 화면이 낮으면 장식 바구니부터 숨기고, 그래도 넘치면 스크롤
+	# 높이는 내용(보이는 줄)에 맞춤. 화면이 낮으면 장식 바구니부터 숨기고, 그래도 넘치면 가운데만 스크롤
 	# 숨겨져 있던 줄바꿈 라벨은 폭이 0 이라 높이가 크게 잡힘 → 측정 전에 실제 폭을 넣어 둠
-	for c in result_vbox.get_children():
-		if c is Label:
-			c.size.x = 400.0 - 40.0
+	for box in [result_header, result_middle]:
+		for c in box.get_children():
+			if c is Label:
+				c.size.x = RESULT_W - 40.0
 	result_basket.visible = true
-	var content_h := result_vbox.get_combined_minimum_size().y + 32.0
+	var content_h := _result_content_h()
 	if content_h > max_h:
 		result_basket.visible = false
-		content_h = result_vbox.get_combined_minimum_size().y + 32.0
-	var panel_size := Vector2(400.0, minf(content_h, max_h))
+		content_h = _result_content_h()
+	var panel_size := Vector2(RESULT_W, minf(content_h, max_h))
 	game_over_panel.size = panel_size
 	game_over_panel.position = (screen_size - panel_size) / 2.0
+
+func _result_content_h() -> float:
+	return result_header.get_combined_minimum_size().y + result_middle.get_combined_minimum_size().y \
+		+ result_footer.get_combined_minimum_size().y + RESULT_SEP * 2 + RESULT_PAD_Y * 2
+
 
 # ──────────────────────────────────────────────
 #  색상 갱신
@@ -390,30 +451,21 @@ func _on_game_started() -> void:
 	tutorial_label.visible = false
 
 func _on_score_popup(amount: int, world_pos: Vector2) -> void:
-	# 라벨 생성
-	var lbl := Label.new()
-	lbl.text = "+" + str(amount)
-	lbl.add_theme_font_size_override("font_size", 28)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.2, 1.0))
-	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
-	lbl.add_theme_constant_override("outline_size", 4)
-	lbl.position = world_pos - Vector2(24, 20)
-	lbl.z_index   = 50
-	add_child(lbl)
-
-	# 팝업 애니메이션: 위로 올라가며 페이드 아웃
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(lbl, "position:y", lbl.position.y - 70, 0.75)\
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
-	tween.tween_property(lbl, "modulate:a", 0.0, 0.75)\
-		.set_delay(0.2)
-	tween.finished.connect(lbl.queue_free)
+	SumChip.popup(self, "+" + str(amount), world_pos)
 
 func _on_time_updated(remaining: float) -> void:
 	var ratio: float = remaining / gm.GAME_TIME
 	if timer_bar:
 		timer_bar.value = ratio
 	_update_bar_color(ratio)
+	if timer_text:
+		timer_text.text = format_time(remaining)
+
+## 남은 초를 올림한 m:ss (최솟값 0). 120 → 2:00, 11.2 → 0:12, -0.01 → 0:00
+static func format_time(remaining: float) -> String:
+	var s := maxi(ceili(remaining), 0)
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [s / 60, s % 60]
 
 func _on_game_over() -> void:
 	var r: Dictionary = gm.result
@@ -421,24 +473,27 @@ func _on_game_over() -> void:
 	tutorial_label.visible = false
 	hint_btn.visible = false
 	sum_chip.hide_chip()
+	# 종료 확정 즉시 HUD 입력 차단 — 광고 대기·복귀·결과 표시 중 설정/힌트가 열리지 않게
+	settings_btn.disabled = true
+	hint_btn.disabled = true
+	result_blocker.visible = true
 
 	match gm.end_reason:
 		gm.EndReason.NO_MOVES: end_title_label.text = tr("END_NO_MOVES")
 		gm.EndReason.CLEARED:  end_title_label.text = tr("END_CLEARED")
 		_:                     end_title_label.text = tr("GAMEOVER_TITLE")
 
-	var score_text := tr("FINAL_SCORE") + ": " + str(gm.score)
-	if gm.time_bonus > 0:
-		score_text += "  (" + tr("TIME_BONUS") + " +" + str(gm.time_bonus) + ")"
-	final_score_label.text = score_text
+	final_score_label.text = tr("FINAL_SCORE") + ": " + str(gm.score)
+	# 완전 제거 시: 딸기 점수 + 시간 보너스 내역
+	breakdown_label.visible = gm.time_bonus > 0
+	breakdown_label.text = tr("SCORE_BREAKDOWN") % [gm.score - gm.time_bonus, gm.time_bonus]
 
-	# 연습: 직전 같은 판 점수와 비교 (세션 내에서만)
-	compare_label.visible = not ranked
-	if not ranked:
-		compare_label.text = tr("COMPARE_SCORE") % gm.score
-		if GameSession.compare_seed == GameSession.board_seed and GameSession.compare_score >= 0:
-			var diff: int = gm.score - GameSession.compare_score
-			compare_label.text += " · " + (tr("COMPARE_SAME") if diff == 0 else tr("COMPARE_DIFF") % ("%+d" % diff))
+	# 연습: 최종 점수 바로 아래에 직전 같은 판과의 차이만 (세션 내에서만)
+	compare_label.visible = not ranked and GameSession.compare_seed == GameSession.board_seed \
+		and GameSession.compare_score >= 0
+	if compare_label.visible:
+		var diff: int = gm.score - GameSession.compare_score
+		compare_label.text = tr("COMPARE_SAME") if diff == 0 else tr("COMPARE_DIFF") % ("%+d" % diff)
 
 	best_trophy.visible = ranked
 	if ranked:
@@ -490,7 +545,7 @@ func _on_rewarded_availability_changed(_available: bool) -> void:
 	_refresh_hint_button()
 
 func _on_hint_pressed() -> void:
-	if _hint_used or ad_mgr == null:
+	if _hint_used or ad_mgr == null or gm.state == gm.State.OVER:
 		return
 	gm.pause_game()
 	hint_btn.visible = false
@@ -512,11 +567,20 @@ func _on_rewarded_closed() -> void:
 # ──────────────────────────────────────────────
 #  버튼 핸들러
 # ──────────────────────────────────────────────
+## 결과 버튼은 한 번만 — 씬 전환이 예약된 뒤의 추가 입력 무시
+func _leave() -> bool:
+	if _leaving:
+		return false
+	_leaving = true
+	return true
+
 func _on_restart_pressed() -> void:
-	GameSession.start(GameSession.Mode.NORMAL)
+	if _leave():
+		GameSession.start(GameSession.Mode.NORMAL)
 
 func _on_replay_pressed() -> void:
-	GameSession.replay(gm.score)   # 방금 끝낸 점수가 다음 연습의 비교 기준
+	if _leave():
+		GameSession.replay(gm.score)   # 방금 끝낸 최종 점수가 다음 연습의 비교 기준
 
 func _on_restart_from_settings() -> void:
 	# 설정창에서 다시 시작 → 광고 없이 즉시 재시작
@@ -524,9 +588,12 @@ func _on_restart_from_settings() -> void:
 
 func _on_title_pressed() -> void:
 	# 게임오버 패널에서 타이틀 이동 → 전면광고 없이 바로 이동
-	get_tree().change_scene_to_file("res://scenes/Title.tscn")
+	if _leave():
+		get_tree().change_scene_to_file("res://scenes/Title.tscn")
 
 func _on_settings_pressed() -> void:
+	if gm.state == gm.State.OVER:   # 종료된 판에서는 설정을 열지 않음 (키보드 활성화 포함)
+		return
 	gm.pause_game()
 	var settings := SETTINGS_SCENE.instantiate()
 	get_tree().root.add_child(settings)

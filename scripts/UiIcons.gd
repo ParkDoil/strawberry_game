@@ -26,6 +26,9 @@ static func tex(name: String) -> Texture2D:
 ## 목록 버튼: 왼쪽 아이콘 + 왼쪽 정렬 문구
 static func apply(btn: Button, name: String, size: int = ICON_SIZE) -> void:
 	btn.icon = tex(name)
+	if name == "berry":   # 컬러 딸기 — PrimaryButton 의 어두운 아이콘 색을 곱하지 않음
+		for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+			btn.add_theme_color_override(c, Color.WHITE)
 	_layout(btn, size)
 
 ## 아이콘만 있는 버튼 (닫기 · HUD 설정): 가운데
@@ -46,6 +49,13 @@ static func _layout(btn: Button, size: int) -> void:
 	btn.add_theme_constant_override("icon_max_width", size)
 	btn.add_theme_constant_override("h_separation", ICON_GAP)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# 트리 밖에서는 프로젝트 Theme 의 variation(PrimaryButton 등)이 조회되지 않음 → 붙은 뒤 복제
+	if not btn.is_inside_tree():
+		btn.tree_entered.connect(_pad_left.bind(btn), CONNECT_ONE_SHOT)
+	else:
+		_pad_left(btn)
+
+static func _pad_left(btn: Button) -> void:
 	# 테마 기본 여백(약 4px)은 너무 좁음 → 상태별 스타일을 복제해 왼쪽 여백만 넓힘
 	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		var sb := btn.get_theme_stylebox(state)
