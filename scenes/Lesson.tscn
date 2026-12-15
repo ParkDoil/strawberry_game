@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Lesson.gd" id="1_lesson"]
+
+[node name="Lesson" type="CanvasLayer"]
+script = ExtResource("1_lesson")

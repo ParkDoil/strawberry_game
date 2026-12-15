@@ -7,12 +7,23 @@ const BASE_WIDTH      := 1020.0
 const BASE_HEIGHT     := 620.0
 const BANNER_MARGIN   := 4.0
 
-const BG_COLOR := Color(0x1e / 255.0, 0x2a / 255.0, 0x3a / 255.0)
+const BG_COLOR := Color(0x23 / 255.0, 0x3c / 255.0, 0x3a / 255.0)   # 짙은 청록 #233C3A (image-production-plan)
 
+## 초기화 순서는 여기 한 곳에서 정한다.
+## 자식(GameManager → Field → Ui)의 _ready 가 모두 끝난 뒤라 서로의 참조가 준비되어 있다.
 func _ready() -> void:
 	_apply_background()
 	_apply_scale()
 	_try_adjust_for_banner()
+
+	var gm := $GameManager
+	var field := $Field
+	field.input_gate = gm.accepts_input
+	if GameSession.board_seed == 0:   # 에디터에서 Main 씬을 바로 실행한 경우
+		GameSession.board_seed = randi() + 1
+	field.setup_random(GameSession.board_seed)
+	gm.start_game()
+	$Ui.on_game_started()
 
 # ────────────────────────────────────────────────────
 #  배경

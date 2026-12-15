@@ -27,7 +27,6 @@ PRIVACY_BUTTON,개인정보 처리방침,Privacy Policy,プライバシーポリ
 TERMS_BUTTON,이용약관,Terms of Service,利用規約
 PRIVACY_OPTIONS_BUTTON,광고 개인정보 설정,Ad Privacy Options,広告のプライバシー設定
 DAILY_BUTTON,오늘의 퍼즐,Daily Puzzle,今日のパズル
-DAILY_PRACTICE_BUTTON,오늘의 퍼즐 (연습),Daily Puzzle (Practice),今日のパズル（練習）
 DAILY_SCORE,오늘의 퍼즐 기록,Today's Puzzle Score,今日のパズル記録
 PRACTICE_LABEL,연습,Practice,練習
 PRACTICE_NOTE,연습 모드 · 기록에 반영되지 않음,Practice mode · not recorded,練習モード・記録されません
@@ -47,3 +46,17 @@ MISSION_BIG_CLEAR,한 번에 5개 이상 %d회 제거,Clear 5+ at once %d times,
 MISSION_HARD_GROUPS,별 4개 이상 보드에서 %d회 성공,%d clears on 4+ star boards,★4以上の盤面で%d回成功
 MISSION_SCORE_100,100점 이상 %d판,Score 100+ in %d games,100点以上を%d回
 MISSION_DAILY,오늘의 퍼즐 %d회 도전,Play %d Daily Puzzles,今日のパズルに%d回挑戦
+SUM_PROGRESS,%d / 10,%d / 10,%d / 10
+SUM_EXACT,10,10,10
+SUM_OVER,%d / 10 ↑,%d / 10 ↑,%d / 10 ↑
+DAILY_NOTE,오늘의 첫 판만 기록돼요. 시작하면 도전 기회가 사용돼요.,Only today's first game is recorded. Starting uses your attempt.,記録されるのは今日の最初の1回だけ。開始すると挑戦権を使います。
+DAILY_PRACTICE_SCORE,오늘 판 연습 · 첫 기록 %d점,Practice today's board · First score %d,今日の盤面で練習・初回記録 %d点
+DAILY_PRACTICE_INCOMPLETE,오늘 판 연습 · 첫 도전 미완료,Practice today's board · First try unfinished,今日の盤面で練習・初回未完了
+RULES_BUTTON,규칙 보기,How to Play,遊び方
+LESSON_STEP1,가운데 4와 6을 감싸세요.,Drag around the 4 and 6 in the middle.,真ん中の4と6を囲んでください。
+LESSON_STEP2,이번엔 양끝의 3과 7을 함께 감싸세요.,Now drag around the 3 and 7 at both ends.,今度は両端の3と7を一緒に囲んでください。
+LESSON_DONE,빈칸은 합계에 들어가지 않아요.,Empty spaces don't count toward the sum.,空いたマスは合計に入りません。
+LESSON_CLOSE,돌아가기,Back,戻る
+COMPARE_SCORE,이번 연습 %d점,This practice: %d,今回の練習 %d点
+COMPARE_DIFF,직전 같은 판보다 %s점,%s vs. last try on this board,前回の同じ盤面より %s点
+COMPARE_SAME,직전 같은 판과 같은 점수,Same as last try on this board,前回の同じ盤面と同点

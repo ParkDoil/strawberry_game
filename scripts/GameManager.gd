@@ -42,11 +42,6 @@ func _ready() -> void:
 	field.apples_removed.connect(_on_apples_removed)
 	field.difficulty_calculated.connect(_on_difficulty_calculated)
 
-	# Field가 이미 _ready 시점에 보드를 생성했다면 현재 값을 반영
-	if field.difficulty > 0:
-		current_difficulty = field.difficulty
-		difficulty_changed.emit(current_difficulty)
-
 func accepts_input() -> bool:
 	return state == State.READY or state == State.PLAYING
 
@@ -69,6 +64,10 @@ func start_game() -> void:
 	# BGM 시작
 	if bgm_player and not bgm_player.playing:
 		bgm_player.play()
+
+	# 시작부터 가능한 수가 없으면(주입 보드 등) 튜토리얼 대기에 갇히지 않게 바로 종료
+	if field.find_valid_move().is_empty():
+		_end_game(EndReason.NO_MOVES)
 
 func pause_game() -> void:
 	if accepts_input():

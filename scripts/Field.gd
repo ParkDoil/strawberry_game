@@ -1,48 +1,42 @@
 extends Node2D
+## 숫자 딸기 보드. 크기·숫자·입력 허용 여부를 소유자가 주입한다.
+## 본 게임(Main)은 setup_random(), 규칙 레슨(Lesson)은 setup_numbers() 를 쓴다.
 
 # ── 상수 ─────────────────────────────────────────────
-const COLS       := 17
-const ROWS       := 10
 const APPLE_SIZE := 50
+const DRAG_THRESHOLD := 4.0   # 이보다 작게 움직이면 탭으로 보고 판정하지 않음
+const MAX_BOARD_TRIES := 50   # 가능한 수가 없는 보드 재생성 상한 (무한 루프 방어)
 
 const APPLE_SCENE := preload("res://scenes/Apple.tscn")
 
-# ── 변수 ─────────────────────────────────────────────
+## 드래그 선택 상태 (SelectionBox · Apple · SumChip 이 같은 값을 씀)
+enum SelState { NONE, UNDER, EXACT, OVER }
+
+# ── 시그널 ───────────────────────────────────────────
 signal apples_removed(count: int, world_pos: Vector2)
 signal difficulty_calculated(level: int)
+signal selection_changed(total: int, count: int, screen_pos: Vector2)
+signal selection_cleared
+
+# ── 변수 ─────────────────────────────────────────────
+var cols: int = 17
+var rows: int = 10
+var input_gate: Callable = func() -> bool: return true
 
 var grid:            Array[Array] = []
 var drag_start:      Vector2      = Vector2.ZERO
 var is_dragging:     bool         = false
 var selected_apples: Array        = []
-var prev_selected:   Array        = []
 var difficulty:      int          = 0   # 0=미계산, 1~5=평가 결과
 
-@onready var apple_container: Node2D    = $AppleContainer
-@onready var selection_box:   ColorRect = $SelectionBox
-@onready var gm:              Node      = get_node("../GameManager")
+@onready var apple_container: Node2D  = $AppleContainer
+@onready var selection_box:   Control = $SelectionBox
 
-var sum_label:  Label       # 드래그 중 현재 합 표시
 var hint_box:   ColorRect   # 튜토리얼/힌트 강조 박스
 var _hint_tween: Tween
 
 # ── 진입점 ───────────────────────────────────────────
 func _ready() -> void:
-	_build_overlays()
-	if GameSession.board_seed == 0:   # 에디터에서 Main 씬을 바로 실행한 경우
-		GameSession.board_seed = randi() + 1
-	generate_field(GameSession.board_seed)
-
-func _build_overlays() -> void:
-	sum_label = Label.new()
-	sum_label.visible = false
-	sum_label.z_index = 20
-	sum_label.add_theme_font_size_override("font_size", 28)
-	sum_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	sum_label.add_theme_constant_override("outline_size", 6)
-	sum_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(sum_label)
-
 	hint_box = ColorRect.new()
 	hint_box.visible = false
 	hint_box.z_index = 10
@@ -51,16 +45,54 @@ func _build_overlays() -> void:
 	add_child(hint_box)
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  1. 숫자 배열 생성 (합이 반드시 10의 배수)
-#  같은 시드 → 같은 보드 (오늘의 퍼즐 / 같은 판 연습)
+#  1. 보드 설정
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 시드로 17x10 보드 생성 + 난이도 평가. 같은 시드 → 같은 보드.
+## 처음 배열에 합 10 이 하나도 없으면 같은 rng 를 이어서 다시 생성한다.
+## (가능한 수가 있는 시드는 rng 호출 순서가 그대로라 기존 보드가 바뀌지 않음)
+func setup_random(board_seed: int) -> void:
+	cols = 17
+	rows = 10
+	var rng := RandomNumberGenerator.new()
+	rng.seed = board_seed
+	var numbers: Array[int] = _generate_numbers(rng)
+	var tries := 1
+	while _find_move_rect(PackedInt32Array(numbers), cols, rows).is_empty() and tries < MAX_BOARD_TRIES:
+		numbers = _generate_numbers(rng)
+		tries += 1
+	_build_grid(numbers)
+
+	difficulty = _evaluate_difficulty(numbers)
+	difficulty_calculated.emit(difficulty)
+
+## 숫자 배열을 그대로 배치 (레슨·테스트용). 가능 수 검사 / 난이도 평가 없음.
+func setup_numbers(numbers: Array[int], c: int, r: int) -> void:
+	cols = c
+	rows = r
+	_build_grid(numbers)
+
+func _build_grid(numbers: Array[int]) -> void:
+	clear_hint()
+	for child in apple_container.get_children():
+		child.queue_free()
+	grid.clear()
+	for row in range(rows):
+		grid.append([])
+		for col in range(cols):
+			var apple = APPLE_SCENE.instantiate()
+			apple_container.add_child(apple)
+			apple.position = Vector2(col * APPLE_SIZE, row * APPLE_SIZE)
+			apple.init(numbers[row * cols + col], row, col)
+			grid[row].append(apple)
+
+# 숫자 배열 생성 (합이 반드시 10의 배수)
 func _generate_numbers(rng: RandomNumberGenerator) -> Array[int]:
 	var numbers: Array[int] = []
 
 	while true:
 		numbers.clear()
 
-		for i in range(COLS * ROWS - 1):
+		for i in range(cols * rows - 1):
 			numbers.append(rng.randi_range(1, 9))
 
 		var current_sum: int = 0
@@ -87,35 +119,7 @@ func _generate_numbers(rng: RandomNumberGenerator) -> Array[int]:
 	return numbers
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  2. 필드 생성
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-func generate_field(board_seed: int) -> void:
-	for child in apple_container.get_children():
-		child.queue_free()
-	grid.clear()
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = board_seed
-	var numbers: Array[int] = _generate_numbers(rng)
-
-	for row in range(ROWS):
-		grid.append([])
-		for col in range(COLS):
-			var index:  int = row * COLS + col
-			var number: int = numbers[index]
-
-			var apple = APPLE_SCENE.instantiate()
-			apple_container.add_child(apple)
-			apple.position = Vector2(col * APPLE_SIZE, row * APPLE_SIZE)
-			apple.init(number, row, col)
-			grid[row].append(apple)
-
-	# 보드 난이도 평가 (1 ~ 5)
-	difficulty = _evaluate_difficulty(numbers)
-	emit_signal("difficulty_calculated", difficulty)
-
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  2-1. 난이도 평가 (1=매우 쉬움 ~ 5=매우 어려움)
+#  2. 난이도 평가 (1=매우 쉬움 ~ 5=매우 어려움) — 17x10 기준 튜닝값
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 func _evaluate_difficulty(numbers: Array[int]) -> int:
 	# 1) 총합 점수 — 합이 클수록 제거 여지가 많아 쉬움
@@ -155,27 +159,23 @@ func _evaluate_difficulty(numbers: Array[int]) -> int:
 func _count_sum10_rects(numbers: Array[int]) -> int:
 	var count: int = 0
 	# 가로 1x2
-	for r in range(ROWS):
-		for c in range(COLS - 1):
-			var a: int = numbers[r * COLS + c]
-			var b: int = numbers[r * COLS + c + 1]
-			if a + b == 10:
+	for r in range(rows):
+		for c in range(cols - 1):
+			if numbers[r * cols + c] + numbers[r * cols + c + 1] == 10:
 				count += 1
 	# 세로 2x1
-	for r in range(ROWS - 1):
-		for c in range(COLS):
-			var a: int = numbers[r * COLS + c]
-			var b: int = numbers[(r + 1) * COLS + c]
-			if a + b == 10:
+	for r in range(rows - 1):
+		for c in range(cols):
+			if numbers[r * cols + c] + numbers[(r + 1) * cols + c] == 10:
 				count += 1
 	# 2x2
-	for r in range(ROWS - 1):
-		for c in range(COLS - 1):
+	for r in range(rows - 1):
+		for c in range(cols - 1):
 			var s: int = (
-				numbers[r * COLS + c] +
-				numbers[r * COLS + c + 1] +
-				numbers[(r + 1) * COLS + c] +
-				numbers[(r + 1) * COLS + c + 1]
+				numbers[r * cols + c] +
+				numbers[r * cols + c + 1] +
+				numbers[(r + 1) * cols + c] +
+				numbers[(r + 1) * cols + c + 1]
 			)
 			if s == 10:
 				count += 1
@@ -192,48 +192,53 @@ func _calc_distribution_score(numbers: Array[int]) -> float:
 	var small_ratio: float = float(counts[1] + counts[2] + counts[3]) / float(total)
 	var large_ratio: float = float(counts[8] + counts[9]) / float(total)
 
-	# 5 비율이 높으면 쉬움 (5+5 페어 증가)
-	# 이상적 five_ratio ≈ 1/9 ≈ 0.111
+	# 5 비율이 높으면 쉬움 (5+5 페어 증가). 이상적 five_ratio ≈ 1/9
 	var five_term: float = clamp(1.0 - (five_ratio / 0.111), 0.0, 1.0)
-
-	# 작은 수 비율이 너무 높으면 10 만들기 어려움 (1+1+1+…)
-	# 이상적 small_ratio ≈ 3/9 ≈ 0.333
+	# 작은 수 비율이 너무 높으면 10 만들기 어려움. 이상적 small_ratio ≈ 3/9
 	var small_term: float = clamp((small_ratio - 0.333) * 3.0, 0.0, 1.0)
-
-	# 큰 수 비율이 너무 높으면 조합 유연성 ↓
-	# 이상적 large_ratio ≈ 2/9 ≈ 0.222
+	# 큰 수 비율이 너무 높으면 조합 유연성 ↓. 이상적 large_ratio ≈ 2/9
 	var large_term: float = clamp((large_ratio - 0.222) * 3.0, 0.0, 1.0)
 
 	return clamp((five_term + small_term + large_term) / 3.0, 0.0, 1.0)
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  3. 유틸 — 영역 안의 활성 사과 목록 반환
-#  TextureButton 은 Control 상속 → Node2D 캐스팅 불가
-#  Control 로 캐스팅 후 position 접근, 결과는 원본 참조로 저장
+#  3. 선택 · 합 계산
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 사각형 안에 중심이 들어간 활성 딸기. 경계 포함 → 높이·너비 0 인 직선 드래그도 선택됨.
 func get_apples_in_rect(rect: Rect2) -> Array:
 	var result: Array = []
-	for row in range(ROWS):
-		for col in range(COLS):
+	for row in range(rows):
+		for col in range(cols):
 			var apple = grid[row][col]
-			if apple == null:
+			if apple == null or not apple.is_active():
 				continue
-			var apple_control := apple as Control
-			if apple_control == null or not apple_control.is_active():
-				continue
-			var center: Vector2 = apple_control.position + Vector2(APPLE_SIZE, APPLE_SIZE) * 0.5
-			if rect.has_point(center):
+			var center: Vector2 = (apple as Control).position + Vector2(APPLE_SIZE, APPLE_SIZE) * 0.5
+			if center.x >= rect.position.x and center.x <= rect.end.x \
+					and center.y >= rect.position.y and center.y <= rect.end.y:
 				result.append(apple)
 	return result
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  4. 유틸 — 합 계산
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 딸기 묶음을 감싸는 셀 경계 (Field 로컬 좌표)
+func _apples_bounds(apples: Array) -> Rect2:
+	var min_rc := Vector2i(cols, rows)
+	var max_rc := Vector2i(-1, -1)
+	for apple in apples:
+		min_rc = Vector2i(mini(min_rc.x, apple.grid_col), mini(min_rc.y, apple.grid_row))
+		max_rc = Vector2i(maxi(max_rc.x, apple.grid_col), maxi(max_rc.y, apple.grid_row))
+	return Rect2(Vector2(min_rc) * APPLE_SIZE, Vector2(max_rc - min_rc + Vector2i.ONE) * APPLE_SIZE)
+
 func calc_sum(apples: Array) -> int:
 	var total: int = 0
 	for apple in apples:
 		total += apple.number
 	return total
+
+static func sel_state_for(total: int, count: int) -> SelState:
+	if count == 0:
+		return SelState.NONE
+	if total == 10:
+		return SelState.EXACT
+	return SelState.OVER if total > 10 else SelState.UNDER
 
 func active_count() -> int:
 	var n := 0
@@ -243,24 +248,25 @@ func active_count() -> int:
 				n += 1
 	return n
 
-## 남은 딸기 중 합이 10인 직사각형 하나(면적 최소)를 찾아 그 딸기들을 반환. 없으면 [].
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#  4. 가능한 수 탐색
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 값 배열(빈칸=0)에서 합 10인 직사각형 하나(면적 최소)를 [r1, c1, r2, c2] 로. 없으면 [].
 ## 2D 누적합 + 오른쪽 확장 시 합이 줄지 않으므로 10 초과면 끊음 → 17x10 에서 수천 회.
-func find_valid_move() -> Array:
-	var w := COLS + 1
+static func _find_move_rect(values: PackedInt32Array, c_count: int, r_count: int) -> Array:
+	var w := c_count + 1
 	var ps := PackedInt32Array()
-	ps.resize((ROWS + 1) * w)
-	for r in range(ROWS):
-		for c in range(COLS):
-			var apple = grid[r][c]
-			var v: int = apple.number if apple != null else 0
-			ps[(r + 1) * w + c + 1] = v + ps[r * w + c + 1] + ps[(r + 1) * w + c] - ps[r * w + c]
+	ps.resize((r_count + 1) * w)
+	for r in range(r_count):
+		for c in range(c_count):
+			ps[(r + 1) * w + c + 1] = values[r * c_count + c] + ps[r * w + c + 1] + ps[(r + 1) * w + c] - ps[r * w + c]
 
 	var best: Array = []
-	var best_area := ROWS * COLS + 1
-	for r1 in range(ROWS):
-		for r2 in range(r1, ROWS):
-			for c1 in range(COLS):
-				for c2 in range(c1, COLS):
+	var best_area := r_count * c_count + 1
+	for r1 in range(r_count):
+		for r2 in range(r1, r_count):
+			for c1 in range(c_count):
+				for c2 in range(c1, c_count):
 					var s := ps[(r2 + 1) * w + c2 + 1] - ps[r1 * w + c2 + 1] - ps[(r2 + 1) * w + c1] + ps[r1 * w + c1]
 					if s > 10:
 						break
@@ -270,8 +276,19 @@ func find_valid_move() -> Array:
 							best_area = area
 							best = [r1, c1, r2, c2]
 						break
+	return best
+
+## 남은 딸기 중 합 10 묶음 하나를 딸기 배열로 반환. 없으면 [].
+func find_valid_move() -> Array:
+	var values := PackedInt32Array()
+	values.resize(rows * cols)
+	for r in range(rows):
+		for c in range(cols):
+			var apple = grid[r][c]
+			values[r * cols + c] = apple.number if apple != null else 0
 
 	var result: Array = []
+	var best := _find_move_rect(values, cols, rows)
 	if best.is_empty():
 		return result
 	for r in range(best[0], best[2] + 1):
@@ -285,13 +302,9 @@ func show_hint(apples: Array) -> void:
 	clear_hint()
 	if apples.is_empty():
 		return
-	var min_rc := Vector2i(COLS, ROWS)
-	var max_rc := Vector2i(-1, -1)
-	for apple in apples:
-		min_rc = Vector2i(mini(min_rc.x, apple.grid_col), mini(min_rc.y, apple.grid_row))
-		max_rc = Vector2i(maxi(max_rc.x, apple.grid_col), maxi(max_rc.y, apple.grid_row))
-	hint_box.position = Vector2(min_rc) * APPLE_SIZE
-	hint_box.size     = Vector2(max_rc - min_rc + Vector2i.ONE) * APPLE_SIZE
+	var bounds := _apples_bounds(apples)
+	hint_box.position = bounds.position
+	hint_box.size     = bounds.size
 	hint_box.modulate.a = 1.0
 	hint_box.visible  = true
 	_hint_tween = create_tween().set_loops()
@@ -315,21 +328,13 @@ func remove_apples(apples: Array) -> int:
 	return apples.size()
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  6. 마우스 입력 처리
+#  6. 입력 처리
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 func _input(event: InputEvent) -> void:
-	# 일시정지·게임 종료 시 입력 무시
-	if not gm.accepts_input():
-		# 드래그 중이었다면 상태 초기화
+	# 일시정지·게임 종료·레슨 완료 등 입력 차단 시
+	if not input_gate.call():
 		if is_dragging:
-			is_dragging           = false
-			selection_box.visible = false
-			sum_label.visible     = false
-			for apple in prev_selected:
-				if apple != null and apple.is_active():
-					apple.set_state(apple.State.NORMAL)
-			selected_apples.clear()
-			prev_selected.clear()
+			_cancel_drag()
 		return
 
 	if event is InputEventMouseButton:
@@ -337,85 +342,90 @@ func _input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_on_drag_start(get_local_mouse_position())
-			else:
-				_on_drag_end()
+			elif is_dragging:
+				_on_drag_end(get_local_mouse_position())
 
 	elif event is InputEventMouseMotion and is_dragging:
 		_on_drag_update(get_local_mouse_position())
 
-# ── 드래그 시작 ──────────────────────────────────────
-func _on_drag_start(pos: Vector2) -> void:
-	# 이전 드래그 잔상 초기화
-	for apple in prev_selected:
+func _drag_rect(pos: Vector2) -> Rect2:
+	return Rect2(drag_start, pos - drag_start).abs()
+
+func _is_tap(rect: Rect2) -> bool:
+	return rect.size.x <= DRAG_THRESHOLD and rect.size.y <= DRAG_THRESHOLD
+
+## 이전 선택 표시를 지우고 새 선택을 표시
+func _apply_selection(apples: Array, state: SelState) -> void:
+	for apple in selected_apples:
 		if apple != null and apple.is_active():
 			apple.set_state(apple.State.NORMAL)
-	prev_selected.clear()
-	selected_apples.clear()
+	selected_apples = apples
+	for apple in selected_apples:
+		apple.set_state(apple.State.SELECTED, state)
 
-	# selection_box 완전 초기화 (이전 위치·크기 제거)
-	# visible 은 _on_drag_update 에서 실제 움직임이 있을 때만 켬
+func _cancel_drag() -> void:
+	is_dragging = false
+	selection_box.visible = false
+	_apply_selection([], SelState.NONE)
+	selection_cleared.emit()
+
+# ── 드래그 시작 ──────────────────────────────────────
+func _on_drag_start(pos: Vector2) -> void:
+	_apply_selection([], SelState.NONE)
+	# visible 은 실제 움직임이 있을 때만 켬
 	selection_box.visible  = false
 	selection_box.size     = Vector2.ZERO
 	selection_box.position = Vector2.ZERO
-
 	drag_start  = pos
 	is_dragging = true
 
 # ── 드래그 중 ────────────────────────────────────────
 func _on_drag_update(pos: Vector2) -> void:
-	var rect := Rect2(drag_start, pos - drag_start).abs()
+	var rect := _drag_rect(pos)
+	if _is_tap(rect):
+		selection_box.visible = false
+		_apply_selection([], SelState.NONE)
+		selection_cleared.emit()
+		return
 
-	# 최소 4px 이상 움직였을 때만 박스 표시 (단순 클릭과 구분)
-	selection_box.visible  = rect.size.x > 4 or rect.size.y > 4
-	selection_box.position = rect.position
-	selection_box.size     = rect.size
+	var apples := get_apples_in_rect(rect)
+	var total  := calc_sum(apples)
+	var state  := sel_state_for(total, apples.size())
 
-	# 이전 선택 초기화
-	for apple in prev_selected:
-		if apple != null and apple.is_active():
-			apple.set_state(apple.State.NORMAL)
+	# 선택된 칸이 있으면 그 칸들의 외곽에 맞춰 그림 → 높이 0 직선 드래그도 숫자를 가로지르지 않음
+	var box := rect if apples.is_empty() else _apples_bounds(apples).grow(2)
+	selection_box.visible  = true
+	selection_box.position = box.position
+	selection_box.size     = box.size
+	selection_box.set_state(state)
+	_apply_selection(apples, state)
 
-	selected_apples = get_apples_in_rect(rect)
-	var total: int  = calc_sum(selected_apples)
-	var is_valid    := total == 10
+	if state == SelState.NONE:
+		selection_cleared.emit()
+	else:
+		selection_changed.emit(total, apples.size(), get_global_transform_with_canvas() * pos)
 
-	for apple in selected_apples:
-		var state = apple.State.SELECTED_VALID if is_valid else apple.State.SELECTED_INVALID
-		apple.set_state(state)
-
-	selection_box.color = Color(1, 0.2, 0.2, 0.2) if is_valid else Color(0.2, 0.5, 1, 0.2)
-	prev_selected       = selected_apples.duplicate()
-
-	# 현재 합 — 손가락에 가리지 않게 우상단에 표시
-	sum_label.visible  = selection_box.visible and not selected_apples.is_empty()
-	sum_label.text     = str(total)
-	sum_label.position = pos + Vector2(18, -48)
-	sum_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35) if is_valid else Color.WHITE)
-
-# ── 드래그 종료 ──────────────────────────────────────
-func _on_drag_end() -> void:
-	is_dragging           = false
+# ── 드래그 종료 — 손을 놓은 위치로 선택을 다시 계산해 판정 ──
+func _on_drag_end(pos: Vector2) -> void:
+	is_dragging = false
 	selection_box.visible = false
-	sum_label.visible     = false
+	selection_cleared.emit()
 
-	var total: int = calc_sum(selected_apples)
+	var rect := _drag_rect(pos)
+	var apples: Array = [] if _is_tap(rect) else get_apples_in_rect(rect)
 
-	if total == 10 and selected_apples.size() > 0:
+	if calc_sum(apples) == 10:
 		# 제거 전에 중심 좌표 계산 (로컬 → 월드)
 		var local_center := Vector2.ZERO
-		for apple in selected_apples:
-			var ac := apple as Control
-			local_center += ac.position + Vector2(APPLE_SIZE * 0.5, APPLE_SIZE * 0.5)
-		local_center /= selected_apples.size()
+		for apple in apples:
+			local_center += (apple as Control).position + Vector2(APPLE_SIZE, APPLE_SIZE) * 0.5
+		local_center /= apples.size()
 		var world_center := to_global(local_center)
 
-		var count := remove_apples(selected_apples)
+		_apply_selection(apples, SelState.EXACT)   # 마지막 motion 기준 잔여 표시 정리
+		selected_apples = []                        # 제거될 딸기는 NORMAL 로 되돌리지 않음
+		var count := remove_apples(apples)
 		clear_hint()
-		emit_signal("apples_removed", count, world_center)
+		apples_removed.emit(count, world_center)
 	else:
-		for apple in selected_apples:
-			if apple != null and apple.is_active():
-				apple.set_state(apple.State.NORMAL)
-
-	selected_apples.clear()
-	prev_selected.clear()
+		_apply_selection([], SelState.NONE)

@@ -25,6 +25,10 @@ const MISSIONS := [
 var mode: Mode = Mode.NORMAL
 var board_seed: int = 0   # 0 = Field 가 새 랜덤 시드를 정함
 
+# ── 같은 판 비교 (저장하지 않음 — 앱이 켜져 있는 동안만) ──
+var compare_seed:  int = 0    # 비교 기준 보드
+var compare_score: int = -1   # 그 보드의 직전 완료 점수 (-1 = 없음)
+
 # ── 저장 기록 ───────────────────────────────────
 var best_score:       int   = 0
 var best_by_diff:     Array = [0, 0, 0, 0, 0, 0]   # idx 1~5 = 보드 별 등급
@@ -45,6 +49,8 @@ func _ready() -> void:
 func start(new_mode: Mode, new_seed: int = 0) -> void:
 	mode = new_mode
 	board_seed = new_seed if new_seed != 0 else randi() + 1
+	if mode != Mode.PRACTICE:
+		clear_compare()
 	if mode == Mode.DAILY:
 		# 첫 도전은 시작 시점에 소모 — 보드를 보고 나가서 다시 받는 것을 막음
 		daily_date  = today_key()
@@ -56,9 +62,20 @@ func start(new_mode: Mode, new_seed: int = 0) -> void:
 func start_daily() -> void:
 	start(Mode.PRACTICE if is_daily_played() else Mode.DAILY, today_key())
 
-## 방금 보드를 연습 모드로 다시
-func replay() -> void:
+## 방금 보드를 연습 모드로 다시.
+## prev_score >= 0: 방금 끝낸 점수를 비교 기준으로 (결과창 "같은 판 연습")
+## prev_score <  0: 끝내지 않은 판 (설정 "다시 시작") — 같은 보드면 기준 유지, 아니면 초기화
+func replay(prev_score: int = -1) -> void:
+	if prev_score >= 0:
+		compare_seed  = board_seed
+		compare_score = prev_score
+	elif compare_seed != board_seed:
+		clear_compare()
 	start(Mode.PRACTICE, board_seed)
+
+func clear_compare() -> void:
+	compare_seed  = 0
+	compare_score = -1
 
 ## 설정창의 "다시 시작": 일반 게임은 새 보드, 오늘의 퍼즐/연습은 같은 보드 연습
 func restart() -> void:

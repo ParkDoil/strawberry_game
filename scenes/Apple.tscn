@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dw5ftqab14eg5"]
 
-[ext_resource type="Texture2D" uid="uid://bj145eaqm6l5j" path="res://assets/strawberry.png" id="1_mirkr"]
+[ext_resource type="Texture2D" uid="uid://8ne8xk82xl4" path="res://assets/berry_tile.png" id="1_mirkr"]
 [ext_resource type="Script" uid="uid://cqwjwpjqjetod" path="res://scripts/Apple.gd" id="1_nm403"]
 
 [node name="Apple" type="TextureButton" unique_id=1735288113]
@@ -17,8 +17,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.141, 0.176, 0.208, 1)
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 vertical_alignment = 1
 

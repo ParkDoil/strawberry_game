@@ -1,18 +1,24 @@
 extends Node2D
 
 const SETTINGS_SCENE := preload("res://scenes/Settings.tscn")
-const BG_COLOR := Color(0x1e / 255.0, 0x2a / 255.0, 0x3a / 255.0)
+const LESSON_SCENE   := preload("res://scenes/Lesson.tscn")
+const TITLE_ART      := preload("res://assets/title_harvest.webp")
+const UiIcons        := preload("res://scripts/UiIcons.gd")
+const BG_COLOR := Color(0x23 / 255.0, 0x3c / 255.0, 0x3a / 255.0)   # 짙은 청록 #233C3A (image-production-plan)
 
 var title_lbl:    Label
 var sub_lbl:      Label
 var start_btn:    Button
 var daily_btn:    Button
+var daily_note:   Label
+var rules_btn:    Button
 var settings_btn: Button
 var info_lbl:     Label
 var _daily_shown_played: bool = false
 var ui_root:      Control
 
 func _ready() -> void:
+	GameSession.clear_compare()   # 타이틀로 오면 같은 판 비교 기준 초기화
 	_apply_background()
 	_build_ui()
 
@@ -20,6 +26,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_SIZE_CHANGED:
 		_apply_background()
 		_resize_ui()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_refresh_ui()   # 백그라운드에 있는 동안 날짜가 바뀌었을 수 있음
 
 # ──────────────────────────────────────────────
 #  배경 (단색 #1E2A3A)
@@ -39,6 +47,21 @@ func _apply_background() -> void:
 	(bg as ColorRect).size         = screen_size
 	(bg as ColorRect).position     = Vector2.ZERO
 	(bg as ColorRect).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# 수확 작업대 그림 — 화면을 덮도록 중앙 기준 확대 (가장자리 잘림 허용, 가운데는 빈 면)
+	var art := get_node_or_null("BackgroundArt") as TextureRect
+	if art == null:
+		art = TextureRect.new()
+		art.name = "BackgroundArt"
+		art.texture = TITLE_ART
+		art.expand_mode  = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.z_index = -9
+		add_child(art)
+		move_child(art, 1)
+	art.position = Vector2.ZERO
+	art.size     = screen_size
 
 # ──────────────────────────────────────────────
 #  UI 빌드 (코드로 전체 생성)
@@ -63,7 +86,7 @@ func _build_ui() -> void:
 	ui_root.add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 20)
+	vbox.add_theme_constant_override("separation", 12)
 	vbox.custom_minimum_size = Vector2(500, 0)
 	center.add_child(vbox)
 
@@ -83,28 +106,47 @@ func _build_ui() -> void:
 
 	# 여백
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 24)
+	spacer.custom_minimum_size = Vector2(0, 8)
 	vbox.add_child(spacer)
 
 	# 게임 시작 버튼
 	start_btn = Button.new()
-	start_btn.custom_minimum_size = Vector2(0, 64)
+	start_btn.custom_minimum_size = Vector2(0, 56)
 	start_btn.add_theme_font_size_override("font_size", 22)
 	start_btn.pressed.connect(_on_start_pressed)
+	UiIcons.apply(start_btn, "berry", 30)
 	vbox.add_child(start_btn)
 
 	# 오늘의 퍼즐 (모두 같은 보드, 하루 첫 도전만 기록)
 	daily_btn = Button.new()
-	daily_btn.custom_minimum_size = Vector2(0, 56)
+	daily_btn.custom_minimum_size = Vector2(0, 48)
 	daily_btn.add_theme_font_size_override("font_size", 20)
 	daily_btn.pressed.connect(_on_daily_pressed)
+	UiIcons.apply(daily_btn, "daily", 30)
 	vbox.add_child(daily_btn)
+
+	# 첫 도전 전 안내 — 시작하면 기회가 소모됨을 미리 알림 (확인창 없음)
+	daily_note = Label.new()
+	daily_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	daily_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	daily_note.add_theme_font_size_override("font_size", 14)
+	daily_note.add_theme_color_override("font_color", Color(1.0, 0.949, 0.804))
+	vbox.add_child(daily_note)
+
+	# 규칙 보기 (빈칸 활용 미니 레슨)
+	rules_btn = Button.new()
+	rules_btn.custom_minimum_size = Vector2(0, 48)
+	rules_btn.add_theme_font_size_override("font_size", 20)
+	rules_btn.pressed.connect(_on_rules_pressed)
+	UiIcons.apply(rules_btn, "rules", 30)
+	vbox.add_child(rules_btn)
 
 	# 설정 버튼
 	settings_btn = Button.new()
-	settings_btn.custom_minimum_size = Vector2(0, 56)
+	settings_btn.custom_minimum_size = Vector2(0, 48)
 	settings_btn.add_theme_font_size_override("font_size", 20)
 	settings_btn.pressed.connect(_on_settings_pressed)
+	UiIcons.apply(settings_btn, "settings", 30)
 	vbox.add_child(settings_btn)
 
 	# 최고 기록 + 이번 주 미션
@@ -135,15 +177,20 @@ func _refresh_ui() -> void:
 	if start_btn:
 		start_btn.text = tr("START_BUTTON")
 	if settings_btn:
-		settings_btn.text = "⚙  " + tr("SETTINGS_TITLE")
+		settings_btn.text = tr("SETTINGS_TITLE")
+	if rules_btn:
+		rules_btn.text = tr("RULES_BUTTON")
 	if daily_btn:
+		# 미입장 / 완료(0점 포함) / 입장 후 미완료(daily_score == -1)
 		_daily_shown_played = GameSession.is_daily_played()
-		if _daily_shown_played:
-			daily_btn.text = tr("DAILY_PRACTICE_BUTTON")
-			if GameSession.daily_score >= 0:
-				daily_btn.text += "  ·  " + str(GameSession.daily_score)
-		else:
+		if not _daily_shown_played:
 			daily_btn.text = tr("DAILY_BUTTON")
+		elif GameSession.daily_score >= 0:
+			daily_btn.text = tr("DAILY_PRACTICE_SCORE") % GameSession.daily_score
+		else:
+			daily_btn.text = tr("DAILY_PRACTICE_INCOMPLETE")
+		daily_note.text    = tr("DAILY_NOTE")
+		daily_note.visible = not _daily_shown_played
 	if info_lbl:
 		info_lbl.text = tr("BEST_SCORE") + ": " + str(GameSession.best_score) + "\n" + GameSession.mission_text()
 
@@ -159,6 +206,9 @@ func _on_daily_pressed() -> void:
 		_refresh_ui()
 		return
 	GameSession.start_daily()
+
+func _on_rules_pressed() -> void:
+	get_tree().root.add_child(LESSON_SCENE.instantiate())
 
 func _on_settings_pressed() -> void:
 	var settings := SETTINGS_SCENE.instantiate()

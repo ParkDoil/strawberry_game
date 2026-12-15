@@ -6,6 +6,10 @@ signal restart_game
 
 const URL_PRIVACY := "https://parkdoil.github.io/policy/strawberry-game.html#privacy"
 const URL_TERMS   := "https://parkdoil.github.io/policy/strawberry-game.html#terms"
+const LESSON_SCENE := preload("res://scenes/Lesson.tscn")
+const UiIcons      := preload("res://scripts/UiIcons.gd")
+const PANEL_W     := 420.0
+const PANEL_PAD_Y := 16.0
 
 var main_panel:       Panel
 var lang_panel:       Panel
@@ -21,9 +25,12 @@ var _privacy_options_btn: Button
 # 패널 내 갱신이 필요한 레이블/버튼 참조
 var _title_lbl:    Label
 var _lang_btn:     Button
+var _rules_btn:    Button
 var _back_btn:     Button
 var _lang_title:   Label
 var _lang_buttons: Array = []
+var _main_vbox:    VBoxContainer
+var _lang_vbox:    VBoxContainer
 
 # AppSettings 오토로드 핸들
 @onready var _app_settings: Node = get_node_or_null("/root/AppSettings")
@@ -52,19 +59,15 @@ func set_restart_visible(show: bool) -> void:
 #  인게임 버튼 표시 여부에 따라 패널 높이 재계산
 # ──────────────────────────────────────────────
 func _update_panel_size() -> void:
-	if not main_panel:
+	if not main_panel or not _main_vbox:
 		return
-	# 인게임 버튼 2개가 모두 없고, 광고 개인정보 버튼도 숨겨진 상태의 기본 높이.
-	# 각 40-height 버튼은 40 + separation 10 = 50,
-	# 각 52-height 버튼은 52 + separation 10 = 62.
-	var base_h := 476.0
-	if _privacy_options_btn and _privacy_options_btn.visible:
-		base_h += 50.0
-	if restart_btn and restart_btn.visible:
-		base_h += 62.0
-	if quit_btn and quit_btn.visible:
-		base_h += 62.0
-	_center_panel(main_panel, Vector2(420.0, base_h))
+	_fit_panel(main_panel, _main_vbox)
+
+## 패널 높이를 내용(보이는 항목)에 맞춤. 화면보다 길면 제한하고 내용은 스크롤.
+func _fit_panel(panel: Panel, content: Control) -> void:
+	var content_h: float = content.get_combined_minimum_size().y + PANEL_PAD_Y * 2.0
+	var max_h: float = get_viewport().get_visible_rect().size.y - 20.0
+	_center_panel(panel, Vector2(PANEL_W, minf(content_h, max_h)))
 
 # ──────────────────────────────────────────────
 #  반투명 오버레이
@@ -109,14 +112,20 @@ func _build_main_panel() -> void:
 	main_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	_center_panel(main_panel, panel_size)
 
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.offset_left   =  20
+	scroll.offset_right  = -20
+	scroll.offset_top    =  16
+	scroll.offset_bottom = -16
+	main_panel.add_child(scroll)
+
 	var vbox := VBoxContainer.new()
-	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.offset_left   =  20
-	vbox.offset_right  = -20
-	vbox.offset_top    =  16
-	vbox.offset_bottom = -16
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 10)
-	main_panel.add_child(vbox)
+	scroll.add_child(vbox)
+	_main_vbox = vbox
 
 	# 제목 + 닫기
 	var title_row := HBoxContainer.new()
@@ -129,7 +138,7 @@ func _build_main_panel() -> void:
 	title_row.add_child(_title_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "X"
+	UiIcons.apply_icon_only(close_btn, "close", 22)
 	close_btn.custom_minimum_size = Vector2(38, 38)
 	close_btn.pressed.connect(_on_close_pressed)
 	title_row.add_child(close_btn)
@@ -142,6 +151,7 @@ func _build_main_panel() -> void:
 	_privacy_btn.add_theme_font_size_override("font_size", 15)
 	_privacy_btn.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 	_privacy_btn.pressed.connect(_on_privacy_pressed)
+	UiIcons.indent(_privacy_btn)
 	vbox.add_child(_privacy_btn)
 
 	# ── Terms of Service 버튼 ──────────────────
@@ -150,6 +160,7 @@ func _build_main_panel() -> void:
 	_terms_btn.add_theme_font_size_override("font_size", 15)
 	_terms_btn.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 	_terms_btn.pressed.connect(_on_terms_pressed)
+	UiIcons.indent(_terms_btn)
 	vbox.add_child(_terms_btn)
 
 	# ── 광고 개인정보 설정 (UMP 재진입) ────────
@@ -160,6 +171,7 @@ func _build_main_panel() -> void:
 	_privacy_options_btn.add_theme_font_size_override("font_size", 15)
 	_privacy_options_btn.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 	_privacy_options_btn.pressed.connect(_on_privacy_options_pressed)
+	UiIcons.indent(_privacy_options_btn)
 	vbox.add_child(_privacy_options_btn)
 	_refresh_privacy_options_visibility()
 
@@ -172,50 +184,63 @@ func _build_main_panel() -> void:
 
 	# ── 리더보드 버튼 ──────────────────────────
 	_leaderboard_btn = Button.new()
-	_leaderboard_btn.custom_minimum_size = Vector2(0, 44)
-	_leaderboard_btn.add_theme_font_size_override("font_size", 16)
+	_leaderboard_btn.custom_minimum_size = Vector2(0, 48)
+	_leaderboard_btn.add_theme_font_size_override("font_size", 18)
 	_leaderboard_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	_leaderboard_btn.pressed.connect(_on_leaderboard_pressed)
+	UiIcons.apply(_leaderboard_btn, "leaderboard")
 	vbox.add_child(_leaderboard_btn)
 
 	# ── 업적 버튼 ─────────────────────────────
 	_achievements_btn = Button.new()
-	_achievements_btn.custom_minimum_size = Vector2(0, 44)
-	_achievements_btn.add_theme_font_size_override("font_size", 16)
+	_achievements_btn.custom_minimum_size = Vector2(0, 48)
+	_achievements_btn.add_theme_font_size_override("font_size", 18)
 	_achievements_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	_achievements_btn.pressed.connect(_on_achievements_pressed)
+	UiIcons.apply(_achievements_btn, "achievement")
 	vbox.add_child(_achievements_btn)
 
 	vbox.add_child(HSeparator.new())
 
 	# ── 사운드 토글 ────────────────────────────
 	sound_btn = Button.new()
-	sound_btn.custom_minimum_size = Vector2(0, 52)
+	sound_btn.custom_minimum_size = Vector2(0, 48)
 	sound_btn.add_theme_font_size_override("font_size", 18)
 	sound_btn.pressed.connect(_on_sound_toggled)
 	vbox.add_child(sound_btn)
 
 	# ── 언어 선택 ──────────────────────────────
 	_lang_btn = Button.new()
-	_lang_btn.custom_minimum_size = Vector2(0, 52)
+	_lang_btn.custom_minimum_size = Vector2(0, 48)
 	_lang_btn.add_theme_font_size_override("font_size", 18)
 	_lang_btn.pressed.connect(_show_lang_panel)
+	UiIcons.apply(_lang_btn, "language")
 	vbox.add_child(_lang_btn)
+
+	# ── 규칙 보기 (미니 레슨, 설정창 위에 열림) ──
+	_rules_btn = Button.new()
+	_rules_btn.custom_minimum_size = Vector2(0, 48)
+	_rules_btn.add_theme_font_size_override("font_size", 18)
+	_rules_btn.pressed.connect(func(): get_tree().root.add_child(LESSON_SCENE.instantiate()))
+	UiIcons.apply(_rules_btn, "rules")
+	vbox.add_child(_rules_btn)
 
 	# ── 다시 시작 버튼 (인게임 전용) ───────────
 	restart_btn = Button.new()
-	restart_btn.custom_minimum_size = Vector2(0, 52)
+	restart_btn.custom_minimum_size = Vector2(0, 48)
 	restart_btn.add_theme_font_size_override("font_size", 18)
 	restart_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.6))
 	restart_btn.pressed.connect(_on_restart_pressed)
+	UiIcons.apply(restart_btn, "replay")
 	vbox.add_child(restart_btn)
 
 	# ── 타이틀로 나가기 버튼 (인게임 전용) ─────
 	quit_btn = Button.new()
-	quit_btn.custom_minimum_size = Vector2(0, 52)
+	quit_btn.custom_minimum_size = Vector2(0, 48)
 	quit_btn.add_theme_font_size_override("font_size", 18)
 	quit_btn.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4))
 	quit_btn.pressed.connect(_on_quit_pressed)
+	UiIcons.apply(quit_btn, "home")
 	vbox.add_child(quit_btn)
 
 	add_child(main_panel)
@@ -239,6 +264,7 @@ func _build_lang_panel() -> void:
 	vbox.offset_bottom = -16
 	vbox.add_theme_constant_override("separation", 12)
 	lang_panel.add_child(vbox)
+	_lang_vbox = vbox
 
 	# 제목 행: 뒤로 + 타이틀 + 닫기
 	var title_row := HBoxContainer.new()
@@ -257,7 +283,7 @@ func _build_lang_panel() -> void:
 	title_row.add_child(_lang_title)
 
 	var close_btn := Button.new()
-	close_btn.text = "X"
+	UiIcons.apply_icon_only(close_btn, "close", 22)
 	close_btn.custom_minimum_size = Vector2(38, 38)
 	close_btn.pressed.connect(_on_close_pressed)
 	title_row.add_child(close_btn)
@@ -273,7 +299,7 @@ func _build_lang_panel() -> void:
 	]
 	for lang in langs:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 52)
+		btn.custom_minimum_size = Vector2(0, 48)
 		btn.add_theme_font_size_override("font_size", 18)
 		var locale: String = lang[0]
 		var key:    String = lang[1]
@@ -282,6 +308,7 @@ func _build_lang_panel() -> void:
 		vbox.add_child(btn)
 
 	add_child(lang_panel)
+	_fit_panel(lang_panel, _lang_vbox)
 	_refresh_lang_texts()
 
 # ──────────────────────────────────────────────
@@ -293,8 +320,11 @@ func _refresh_main_texts() -> void:
 	if sound_btn:
 		var is_on: bool = _app_settings.sound_on if _app_settings else true
 		sound_btn.text = tr("SOUND_BUTTON_ON") if is_on else tr("SOUND_BUTTON_OFF")
+		UiIcons.apply(sound_btn, "sound_on" if is_on else "sound_off")
 	if _lang_btn:
 		_lang_btn.text = tr("LANGUAGE_BUTTON")
+	if _rules_btn:
+		_rules_btn.text = tr("RULES_BUTTON")
 	if _privacy_btn:
 		_privacy_btn.text = tr("PRIVACY_BUTTON")
 	if _terms_btn:
@@ -337,7 +367,7 @@ func _on_sound_toggled() -> void:
 		return
 	_app_settings.set_sound(not _app_settings.sound_on)
 	if sound_btn:
-		sound_btn.text = tr("SOUND_BUTTON_ON") if _app_settings.sound_on else tr("SOUND_BUTTON_OFF")
+		_refresh_main_texts()
 
 func _on_lang_selected(locale: String) -> void:
 	if _app_settings:
