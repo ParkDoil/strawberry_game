@@ -11,6 +11,7 @@ var sub_lbl:      Label
 var start_btn:    Button
 var daily_btn:    Button
 var daily_note:   Label
+var puzzle_btn:   Button
 var rules_btn:    Button
 var settings_btn: Button
 var info_lbl:     Label
@@ -86,7 +87,7 @@ func _build_ui() -> void:
 	ui_root.add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	vbox.custom_minimum_size = Vector2(500, 0)
 	center.add_child(vbox)
 
@@ -134,23 +135,38 @@ func _build_ui() -> void:
 	daily_note.add_theme_color_override("font_color", Color(1.0, 0.949, 0.804))
 	vbox.add_child(daily_note)
 
+	# 수확 퍼즐 (고정 문제, 기록·미션과 무관)
+	puzzle_btn = Button.new()
+	puzzle_btn.custom_minimum_size = Vector2(0, 48)
+	puzzle_btn.add_theme_font_size_override("font_size", 20)
+	puzzle_btn.pressed.connect(_on_puzzle_pressed)
+	UiIcons.apply(puzzle_btn, "hint", 30)
+	vbox.add_child(puzzle_btn)
+
+	# 규칙 보기 · 설정은 한 줄에 — 하단 배너와 겹치지 않게 전체 높이를 유지
+	var low_row := HBoxContainer.new()
+	low_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(low_row)
+
 	# 규칙 보기 (빈칸 활용 미니 레슨)
 	rules_btn = Button.new()
+	rules_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rules_btn.custom_minimum_size = Vector2(0, 44)
 	rules_btn.theme_type_variation = &"LowButton"
 	rules_btn.add_theme_font_size_override("font_size", 18)
 	rules_btn.pressed.connect(_on_rules_pressed)
 	UiIcons.apply(rules_btn, "rules", 30)
-	vbox.add_child(rules_btn)
+	low_row.add_child(rules_btn)
 
 	# 설정 버튼
 	settings_btn = Button.new()
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_btn.custom_minimum_size = Vector2(0, 44)
 	settings_btn.theme_type_variation = &"LowButton"
 	settings_btn.add_theme_font_size_override("font_size", 18)
 	settings_btn.pressed.connect(_on_settings_pressed)
 	UiIcons.apply(settings_btn, "settings", 30)
-	vbox.add_child(settings_btn)
+	low_row.add_child(settings_btn)
 
 	# 최고 기록 + 이번 주 미션
 	info_lbl = Label.new()
@@ -183,6 +199,8 @@ func _refresh_ui() -> void:
 		settings_btn.text = tr("SETTINGS_TITLE")
 	if rules_btn:
 		rules_btn.text = tr("RULES_BUTTON")
+	if puzzle_btn:
+		puzzle_btn.text = tr("PUZZLE_MODE")
 	if daily_btn:
 		# 미입장 / 완료(0점 포함) / 입장 후 미완료(daily_score == -1)
 		_daily_shown_played = GameSession.is_daily_played()
@@ -216,6 +234,9 @@ func _on_daily_pressed() -> void:
 		get_tree().root.add_child(lesson)
 		return
 	GameSession.start_daily()
+
+func _on_puzzle_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/Puzzle.tscn")
 
 func _on_rules_pressed() -> void:
 	get_tree().root.add_child(LESSON_SCENE.instantiate())

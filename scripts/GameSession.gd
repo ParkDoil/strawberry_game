@@ -38,6 +38,7 @@ var daily_score:      int   = -1                   # 그날 첫 도전 점수 (-
 var tutorial_done:    bool  = false
 var mission_week:     int   = -1
 var mission_progress: int   = 0
+var puzzles_done:     Array = []                   # 완료한 수확 퍼즐 id (PuzzleData)
 
 func _ready() -> void:
 	_load()
@@ -94,6 +95,13 @@ func complete_tutorial() -> void:
 	if tutorial_done:
 		return
 	tutorial_done = true
+	_save()
+
+## 수확 퍼즐 완료. 반복 완료는 한 번으로 취급하고, 이후 실패해도 지우지 않는다.
+func complete_puzzle(id: String) -> void:
+	if id in puzzles_done:
+		return
+	puzzles_done.append(id)
 	_save()
 
 # ──────────────────────────────────────────────
@@ -188,6 +196,7 @@ func _load() -> void:
 	tutorial_done    = cfg.get_value(SECTION, "tutorial_done", best_score > 0)  # 기존 유저는 튜토리얼 생략
 	mission_week     = cfg.get_value(SECTION, "mission_week", -1)
 	mission_progress = cfg.get_value(SECTION, "mission_progress", 0)
+	puzzles_done     = cfg.get_value(SECTION, "puzzles_done", [])
 	if best_by_diff.size() != 6:
 		best_by_diff = [0, 0, 0, 0, 0, 0]
 
@@ -202,4 +211,5 @@ func _save() -> void:
 	cfg.set_value(SECTION, "tutorial_done",    tutorial_done)
 	cfg.set_value(SECTION, "mission_week",     mission_week)
 	cfg.set_value(SECTION, "mission_progress", mission_progress)
+	cfg.set_value(SECTION, "puzzles_done",     puzzles_done)
 	cfg.save(SAVE_PATH)

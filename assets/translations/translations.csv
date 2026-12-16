@@ -64,3 +64,28 @@ SCORE_BREAKDOWN,딸기 %d점 + 시간 보너스 %d점,Strawberries %d + Time bon
 LESSON_RULE,합이 10이면 딸기가 사라져요. 딸기 한 개당 1점을 얻어요.,Make 10 to clear strawberries. 1 point each.,合計10でいちごが消えます。いちご1個につき1点です。
 LESSON_POINTS,+%d점,+%d pts,+%d点
 DAILY_START_BUTTON,기록판 시작,Start Daily,本番スタート
+PUZZLE_MODE,수확 퍼즐,Harvest Puzzles,収穫パズル
+PUZZLE_GOAL,{k}번 안에 딸기 {n}개를 수확하세요,Harvest {n} strawberries · Limit: {k},{k}回以内にいちごを{n}個収穫しよう
+PUZZLE_GOAL_ALL,{k}번 안에 딸기 {n}개를 모두 수확하세요,Harvest all {n} strawberries · Limit: {k},{k}回以内にいちご{n}個をすべて収穫しよう
+PUZZLE_PROGRESS,수확 {n}개 · 남은 수확 {k}회,Harvested: {n} · Harvests left: {k},収穫 {n}個・残り {k}回
+PUZZLE_WON,수확 성공!,Harvest Complete!,収穫成功！
+PUZZLE_WON_DETAIL,{k}번 만에 {n}개를 수확했어요,Strawberries: {n} · Harvests used: {k},{k}回で{n}個収穫しました
+PUZZLE_WON_ALL_DETAIL,{k}번 만에 {n}개를 모두 수확했어요,All {n} strawberries · Harvests used: {k},{k}回で{n}個すべて収穫しました
+PUZZLE_NO_TURNS,수확 횟수를 모두 썼어요,No harvests left,収穫回数を使い切りました
+PUZZLE_FAIL_DETAIL,{n}개를 수확했어요. 목표는 {t}개예요.,Harvested: {n} · Goal: {t},{n}個収穫しました。目標は{t}個です。
+PUZZLE_RETRY,다시 풀기,Retry,もう一度解く
+PUZZLE_RETRY_SAME,같은 문제 다시 풀기,Retry This Puzzle,同じ問題をもう一度
+PUZZLE_NEXT,다음 문제,Next Puzzle,次の問題
+PUZZLE_LIST,목록으로,Puzzle List,一覧へ
+PUZZLE_THREE_AT_ONCE,한 번에 세 알,Three at Once,一度に3個
+PUZZLE_OVER_THE_GAP,빈자리 건너기,Over the Gap,空きマスを越えて
+PUZZLE_FIRST_MOVE,첫 수를 바꾸면,Change the First Move,最初の一手を変えて
+PUZZLE_INSIDE_OUT,안쪽부터 차례로,Inside Out,内側から順に
+PUZZLE_STEP_BACK,네 알은 다음에,Four Can Wait,4個はあとで
+PUZZLE_BIG_FINISH,마지막 여섯 알,The Last Six,最後の6個
+PUZZLE_WHICH_ONE,9의 짝꿍,A Partner for 9,9の相棒
+PUZZLE_LEAVE_TWO,두 알은 남겨도,Leave Two Behind,2個は残しても
+PUZZLE_TWO_NINES,9가 두 개,Two Nines,9がふたつ
+PUZZLE_THREE_FOUR_FIVE,"셋, 넷, 다섯","Three, Four, Five",3、4、5
+PUZZLE_ONLY_START,단 하나의 시작,Only One Start,ただひとつの始まり
+PUZZLE_LAST_HARVEST,마지막 수확,The Last Harvest,最後の収穫
