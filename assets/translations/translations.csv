@@ -12,8 +12,10 @@ STAT_BEST_ONE,최대 한번 제거,Best Single,最大1回除去
 RESTART_BUTTON,다시 시작,Restart,もう一度
 TITLE_BUTTON,타이틀로,Back to Title,タイトルへ
 SETTINGS_TITLE,설정,Settings,設定
-SOUND_BUTTON_ON,사운드 ON,Sound ON,サウンド ON
-SOUND_BUTTON_OFF,사운드 OFF,Sound OFF,サウンド OFF
+MUSIC_BUTTON_ON,배경음악 ON,Music ON,BGM ON
+MUSIC_BUTTON_OFF,배경음악 OFF,Music OFF,BGM OFF
+SFX_BUTTON_ON,효과음 ON,Effects ON,効果音 ON
+SFX_BUTTON_OFF,효과음 OFF,Effects OFF,効果音 OFF
 LANGUAGE_BUTTON,언어,Language,言語
 LANGUAGE_SELECT,언어 선택,Select Language,言語選択
 LANG_KO,한국어,한국어,한국어

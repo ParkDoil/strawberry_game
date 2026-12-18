@@ -436,6 +436,7 @@ func _on_drag_end(pos: Vector2) -> void:
 		selected_apples = []                        # 제거될 딸기는 NORMAL 로 되돌리지 않음
 		var count := remove_apples(apples)
 		clear_hint()
+		SoundManager.play_harvest(count)
 		apples_removed.emit(count, world_center)
 	else:
 		_apply_selection([], SelState.NONE)

@@ -18,6 +18,7 @@ config/icon="res://assets/icons/icon_main_192.png"
 [autoload]
 
 AppSettings="*res://scripts/AppSettings.gd"
+SoundManager="*res://scripts/SoundManager.gd"
 GameSession="*res://scripts/GameSession.gd"
 AdManager="*res://scripts/AdManager.gd"
 GPGSManager="*res://scripts/GPGSManager.gd"

@@ -20,6 +20,8 @@ var ui_root:      Control
 
 func _ready() -> void:
 	GameSession.clear_compare()   # 타이틀로 오면 같은 판 비교 기준 초기화
+	SoundManager.clear_round()
+	SoundManager.stop_bgm()   # 게임 도중 나와도 BGM 정지 — 타이틀·퍼즐은 BGM 없음
 	_apply_background()
 	_build_ui()
 

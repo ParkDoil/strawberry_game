@@ -33,11 +33,6 @@ var big_clears:           int = 0   # 한 번에 5개 이상 지운 횟수
 
 @onready var field: Node2D = get_node("../Field")
 
-# 오디오 플레이어
-@onready var bgm_player:       AudioStreamPlayer = get_node("../BgmPlayer")
-@onready var sfx_match:        AudioStreamPlayer = get_node("../SfxMatch")
-@onready var sfx_game_over:    AudioStreamPlayer = get_node("../SfxGameOver")
-
 func _ready() -> void:
 	field.apples_removed.connect(_on_apples_removed)
 	field.difficulty_calculated.connect(_on_difficulty_calculated)
@@ -62,9 +57,9 @@ func start_game() -> void:
 	if tutorial_active:
 		field.show_hint(field.find_valid_move())
 
-	# BGM 시작
-	if bgm_player and not bgm_player.playing:
-		bgm_player.play()
+	# 새 판: 이전 판 종료음 정리, BGM 처음부터
+	SoundManager.clear_round()
+	SoundManager.play_bgm()
 
 	# 시작부터 가능한 수가 없으면(주입 보드 등) 튜토리얼 대기에 갇히지 않게 바로 종료
 	if field.find_valid_move().is_empty():
@@ -100,13 +95,8 @@ func _end_game(reason: EndReason) -> void:
 		score += time_bonus
 		score_changed.emit(score)
 
-	# BGM 정지
-	if bgm_player:
-		bgm_player.stop()
-
-	# 게임오버 사운드
-	if sfx_game_over:
-		sfx_game_over.play()
+	# 결과음은 결과창이 실제로 보일 때 UI 가 낸다 (전면광고 뒤에서 울리지 않게)
+	SoundManager.stop_bgm()
 
 	result = GameSession.record_game(score, current_difficulty, strawberries_removed, groups_cleared, big_clears)
 
@@ -131,10 +121,6 @@ func _on_apples_removed(count: int, world_pos: Vector2) -> void:
 		big_clears += 1
 	score_changed.emit(score)
 	score_popup.emit(count, world_pos)
-
-	# 매치 사운드
-	if sfx_match:
-		sfx_match.play()
 
 	GameSession.complete_tutorial()   # 어느 모드든 첫 제거 = 규칙을 익힘 (이미 완료면 무시)
 

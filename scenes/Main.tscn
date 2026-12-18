@@ -4,9 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://yo8rhihuqo1f" path="res://scenes/Field.tscn" id="1_rvslj"]
 [ext_resource type="Script" uid="uid://yxye4f5c5qw0" path="res://scripts/Main.gd" id="1_vcsgt"]
 [ext_resource type="PackedScene" uid="uid://cwcfmt2ng67sm" path="res://scenes/UI.tscn" id="2_0bbpv"]
-[ext_resource type="AudioStream" uid="uid://xnurwgv3n0q3" path="res://assets/audio/normal_bgm.mp3" id="6_c01mt"]
-[ext_resource type="AudioStream" uid="uid://bmq64kv6ov0lc" path="res://assets/audio/match_strawberry.wav" id="7_jlsqs"]
-[ext_resource type="AudioStream" uid="uid://df3k1oq7mka1d" path="res://assets/audio/game_over.wav" id="8_q8u5g"]
 
 [node name="Main" type="Node2D" unique_id=191191540]
 script = ExtResource("1_vcsgt")
@@ -25,13 +22,3 @@ script = ExtResource("1_0bbpv")
 [node name="Field" parent="." unique_id=1951849681 instance=ExtResource("1_rvslj")]
 
 [node name="Ui" parent="." unique_id=630468146 instance=ExtResource("2_0bbpv")]
-
-[node name="BgmPlayer" type="AudioStreamPlayer" parent="." unique_id=310735091]
-stream = ExtResource("6_c01mt")
-parameters/looping = true
-
-[node name="SfxMatch" type="AudioStreamPlayer" parent="." unique_id=727079586]
-stream = ExtResource("7_jlsqs")
-
-[node name="SfxGameOver" type="AudioStreamPlayer" parent="." unique_id=892341076]
-stream = ExtResource("8_q8u5g")

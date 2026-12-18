@@ -529,7 +529,12 @@ func _on_game_over() -> void:
 	if ad_mgr and ad_mgr.show_interstitial():
 		_ad_wait = "result"
 	else:
-		game_over_panel.visible = true
+		_show_result()
+
+## 결과창 표시 — 광고 없는 경로와 광고 닫힘 경로가 같이 씀. 판마다 한 번
+func _show_result() -> void:
+	game_over_panel.visible = true
+	SoundManager.play_end(&"game_over")
 
 # ──────────────────────────────────────────────
 #  시그널 핸들러 – AdManager
@@ -539,7 +544,7 @@ func _on_interstitial_dismissed() -> void:
 	_ad_wait = ""
 	match reason:
 		"title":  get_tree().change_scene_to_file("res://scenes/Title.tscn")
-		"result": game_over_panel.visible = true
+		"result": _show_result()
 
 func _on_rewarded_availability_changed(_available: bool) -> void:
 	_refresh_hint_button()

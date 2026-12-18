@@ -13,7 +13,8 @@ const PANEL_PAD_Y := 16.0
 
 var main_panel:       Panel
 var lang_panel:       Panel
-var sound_btn:        Button
+var music_btn:        Button
+var sfx_btn:          Button
 var quit_btn:         Button
 var restart_btn:      Button
 var _leaderboard_btn: Button
@@ -37,10 +38,14 @@ var _lang_vbox:    VBoxContainer
 
 func _ready() -> void:
 	layer = 10
+	SoundManager.duck(true)   # 열려 있는 동안 BGM 6dB 낮춤
 	_build_overlay()
 	_build_main_panel()
 	_build_lang_panel()
 	lang_panel.visible = false
+
+func _exit_tree() -> void:
+	SoundManager.duck(false)
 
 # ──────────────────────────────────────────────
 #  외부에서 인게임 전용 버튼 표시 여부 제어
@@ -202,12 +207,19 @@ func _build_main_panel() -> void:
 
 	vbox.add_child(HSeparator.new())
 
-	# ── 사운드 토글 ────────────────────────────
-	sound_btn = Button.new()
-	sound_btn.custom_minimum_size = Vector2(0, 48)
-	sound_btn.add_theme_font_size_override("font_size", 18)
-	sound_btn.pressed.connect(_on_sound_toggled)
-	vbox.add_child(sound_btn)
+	# ── 사운드 토글: 배경음악 / 효과음 (한 줄에 반씩 — 설정창 높이 유지) ──
+	var sound_row := HBoxContainer.new()
+	sound_row.add_theme_constant_override("separation", 8)
+	music_btn = Button.new()
+	sfx_btn = Button.new()
+	for btn in [music_btn, sfx_btn]:
+		btn.custom_minimum_size = Vector2(0, 48)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 18)
+		sound_row.add_child(btn)
+	music_btn.pressed.connect(_on_music_toggled)
+	sfx_btn.pressed.connect(_on_sfx_toggled)
+	vbox.add_child(sound_row)
 
 	# ── 언어 선택 ──────────────────────────────
 	_lang_btn = Button.new()
@@ -317,10 +329,11 @@ func _build_lang_panel() -> void:
 func _refresh_main_texts() -> void:
 	if _title_lbl:
 		_title_lbl.text = tr("SETTINGS_TITLE")
-	if sound_btn:
-		var is_on: bool = _app_settings.sound_on if _app_settings else true
-		sound_btn.text = tr("SOUND_BUTTON_ON") if is_on else tr("SOUND_BUTTON_OFF")
-		UiIcons.apply(sound_btn, "sound_on" if is_on else "sound_off")
+	if music_btn and _app_settings:
+		music_btn.text = tr("MUSIC_BUTTON_ON" if _app_settings.music_on else "MUSIC_BUTTON_OFF")
+		UiIcons.apply(music_btn, "sound_on" if _app_settings.music_on else "sound_off")
+		sfx_btn.text = tr("SFX_BUTTON_ON" if _app_settings.sfx_on else "SFX_BUTTON_OFF")
+		UiIcons.apply(sfx_btn, "sound_on" if _app_settings.sfx_on else "sound_off")
 	if _lang_btn:
 		_lang_btn.text = tr("LANGUAGE_BUTTON")
 	if _rules_btn:
@@ -362,12 +375,13 @@ func _hide_lang_panel() -> void:
 # ──────────────────────────────────────────────
 #  이벤트 핸들러
 # ──────────────────────────────────────────────
-func _on_sound_toggled() -> void:
-	if _app_settings == null:
-		return
-	_app_settings.set_sound(not _app_settings.sound_on)
-	if sound_btn:
-		_refresh_main_texts()
+func _on_music_toggled() -> void:
+	_app_settings.set_music(not _app_settings.music_on)
+	_refresh_main_texts()
+
+func _on_sfx_toggled() -> void:
+	_app_settings.set_sfx(not _app_settings.sfx_on)
+	_refresh_main_texts()
 
 func _on_lang_selected(locale: String) -> void:
 	if _app_settings:

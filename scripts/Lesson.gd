@@ -32,6 +32,7 @@ var sum_chip:  SumChip
 
 func _ready() -> void:
 	layer = 20   # 설정창(10) 위
+	SoundManager.duck(true)   # 열려 있는 동안 BGM 6dB 낮춤
 
 	dim = ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.7)
@@ -93,6 +94,9 @@ func _ready() -> void:
 
 	_layout()
 	_refresh_text()
+
+func _exit_tree() -> void:
+	SoundManager.duck(false)
 
 func _make_button(handler: Callable) -> Button:
 	var btn := Button.new()

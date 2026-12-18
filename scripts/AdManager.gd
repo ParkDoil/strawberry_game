@@ -237,6 +237,7 @@ func _on_interstitial_failed(_ad_info, _error_data) -> void:
 	_schedule_retry("interstitial")
 
 func _on_interstitial_dismissed(_ad_info) -> void:
+	SoundManager.set_ad_pause(false)   # 결과창 소리보다 먼저 복구
 	_interstitial_loaded = false
 	if admob:
 		admob.load_interstitial_ad()
@@ -268,6 +269,7 @@ func show_interstitial() -> bool:
 	if _interstitial_loaded and admob != null:
 		_interstitial_loaded = false
 		_last_interstitial_shown_ms = now_ms
+		SoundManager.set_ad_pause(true)
 		admob.show_interstitial_ad()
 		return true
 	return false
@@ -286,6 +288,7 @@ func show_rewarded() -> bool:
 	if not is_rewarded_available():
 		return false
 	_set_rewarded_loaded(false)
+	SoundManager.set_ad_pause(true)
 	admob.show_rewarded_ad()
 	return true
 
@@ -307,6 +310,7 @@ func _on_rewarded_earned(_ad_info, _reward_data) -> void:
 	rewarded_earned.emit()
 
 func _on_rewarded_dismissed(_ad_info) -> void:
+	SoundManager.set_ad_pause(false)
 	if admob:
 		admob.load_rewarded_ad()
 	rewarded_closed.emit()

@@ -37,7 +37,6 @@ var basket:      TextureRect
 var sum_chip:    SumChip
 
 @onready var field:     Node2D            = $Field
-@onready var sfx_match: AudioStreamPlayer = $SfxMatch
 
 func _ready() -> void:
 	var bg := ColorRect.new()
@@ -195,7 +194,6 @@ func _on_apples_removed(count: int, world_pos: Vector2) -> void:
 	harvested += count
 	used      += 1
 	SumChip.popup(self, "+" + str(count), world_pos)
-	sfx_match.play()
 	# 마지막 횟수에 목표를 채우면 성공이 우선
 	var p: Dictionary = PuzzleData.LIST[index]
 	if harvested >= p["target"]:

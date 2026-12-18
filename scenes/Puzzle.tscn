@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/Puzzle.gd" id="1_puzzle"]
 [ext_resource type="PackedScene" uid="uid://yo8rhihuqo1f" path="res://scenes/Field.tscn" id="2_field"]
-[ext_resource type="AudioStream" uid="uid://bmq64kv6ov0lc" path="res://assets/audio/match_strawberry.wav" id="3_match"]
 
 [node name="Puzzle" type="Control"]
 layout_mode = 3
@@ -13,6 +12,3 @@ mouse_filter = 2
 script = ExtResource("1_puzzle")
 
 [node name="Field" parent="." instance=ExtResource("2_field")]
-
-[node name="SfxMatch" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("3_match")
