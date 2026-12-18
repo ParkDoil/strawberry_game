@@ -16,11 +16,11 @@ const SFX_FILES := {
 	&"click":     "ui_click.wav",
 }
 
-## 한 번에 수확한 알 수 → match 음높이. 5알 이상은 BIG_PITCH
-const HARVEST_PITCH     := {2: 1.0, 3: 1.08, 4: 1.16}
+## 한 번에 수확한 알 수만큼 match 를 연타하며 한 음씩 올림 (도레미솔라도). 6알 이상은 6번
+const NOTE_PITCH        := [1.0, 1.122, 1.26, 1.498, 1.682, 2.0]
+const NOTE_GAP_MS       := 60     # match 음원 약 95ms — 앞 음이 끝나기 전에 다음 음
 const BIG_HARVEST_COUNT := 5      # GameManager.big_clears 와 같은 기준
-const BIG_PITCH         := 1.24
-const END_GAP           := 0.2    # 마지막 수확음 → 결과음 최소 간격
+const END_GAP           := 0.2    # 마지막 연타음 → 결과음 최소 간격
 const END_GAP_BIG       := 0.4
 const DUCK_DB           := -6.0
 
@@ -85,11 +85,15 @@ func play_click() -> void:
 	_play(&"click")
 
 func play_harvest(count: int) -> void:
-	_last_harvest_ms  = Time.get_ticks_msec()
+	var notes := clampi(count, 1, NOTE_PITCH.size())
+	var start := Time.get_ticks_msec()
+	_last_harvest_ms  = start + (notes - 1) * NOTE_GAP_MS   # 결과음 간격은 마지막 음 기준
 	_last_harvest_big = count >= BIG_HARVEST_COUNT
-	_play(&"match", BIG_PITCH if _last_harvest_big else HARVEST_PITCH.get(count, 1.0))
+	for i in notes:
+		await wait_until(start + i * NOTE_GAP_MS)   # 첫 음은 바로
+		_play(&"match", NOTE_PITCH[i])
 
-## 결과음. 마지막 수확음 시작 뒤 0.2초(5알 이상 0.4초)가 안 지났으면 남은 만큼 기다림
+## 결과음. 마지막 연타음 시작 뒤 0.2초(5알 이상 0.4초)가 안 지났으면 남은 만큼 기다림
 func play_end(sound: StringName) -> void:
 	var round_id := _round
 	await wait_until(_last_harvest_ms + int((END_GAP_BIG if _last_harvest_big else END_GAP) * 1000.0))
