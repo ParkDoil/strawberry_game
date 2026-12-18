@@ -18,7 +18,7 @@ const SFX_FILES := {
 
 ## 한 번에 수확한 알 수만큼 match 를 연타하며 한 음씩 올림 (도레미솔라도). 6알 이상은 6번
 const NOTE_PITCH        := [1.0, 1.122, 1.26, 1.498, 1.682, 2.0]
-const NOTE_GAP_MS       := 60     # match 음원 약 95ms — 앞 음이 끝나기 전에 다음 음
+const NOTE_GAP_MS       := 40     # match 음원 약 95ms — 앞 음이 끝나기 전에 다음 음
 const BIG_HARVEST_COUNT := 5      # GameManager.big_clears 와 같은 기준
 const END_GAP           := 0.2    # 마지막 연타음 → 결과음 최소 간격
 const END_GAP_BIG       := 0.4
